@@ -66,3 +66,13 @@ def test_slowdown_is_usually_warned_about_in_advance() -> None:
     assert out.crossings > 0
     assert out.miss_rate <= 0.3
     assert out.median_lead is not None and out.median_lead > 5
+
+
+def test_false_alarm_is_split_into_near_miss_and_pure() -> None:
+    cfg = AlertConfig(unbounded_level=20, horizon=30)
+    # Queue peaks at 16 (>= 0.75 * 20) after the first alert: near miss. After the second
+    # alert it never exceeds 3: pure false alarm. Neither reaches 20.
+    readings = [r(110, 16), r(300, 1), r(310, 3)]
+    out = evaluate([RunResult(readings, [alert(100), alert(300)])], cfg)
+    assert (out.alerts, out.false_alarms, out.near_misses) == (2, 2, 1)
+    assert out.pure_false_alarms == 1

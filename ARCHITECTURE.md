@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi (ADR-012); güvenilirlik eşiği ve Monte Carlo denendi, düşürmedi (ADR-013).
+> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi (ADR-012); güvenilirlik eşiği ve Monte Carlo denendi, düşürmedi (ADR-013); iki deney sorunu kestirim gürültüsüne bağladı, model sağlam (ADR-014).
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -150,6 +150,12 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Hipotez (doğrulanmadı):* Asıl sorun kestirim kalitesi (λ̂, μ̂ hatalı) ve/veya yanlış alarm tanımı (ufuk içinde Q≥20 olmayan her alarm yanlış sayılıyor; Q eşiğe yaklaşıp dönen durumlar da yanlış sayılıyor). Doğrulamak için: MC'yi gerçek (oracle) λ, μ ile çalıştırıp kalibrasyonu ölç; ve "yakın ıska" sınıfı ekle.
 - *Karar bekliyor:* Varsayılan yöntem akış tahmini kalır. Sıradaki adım olarak oracle kalibrasyon deneyi öneriliyor.
 
+**ADR-014 — İki deney: yanlış alarmın kaynağı kestirim gürültüsü; model sağlam (2026-11-05).** ADR-013'ün iki hipotezi test edildi (`examples/calibration.py`, `examples/estimator_noise.py`, `backtest.py` near-miss sınıfı).
+- *Deney 2 — yanlış alarm tanımı:* "Ufukta Q≥θ olmadı" tanımı abartılı. Yanlış alarmlar `yakın ıska` (kuyruk eşiğin ≥%75'ine ulaştı) ve `saf yanlış alarm` olarak ayrıldı. Hat 4 5 4 3 4, 20 seed, α=0.2: yavaşlamalı hatta 124 alarmdan 31 isabet, 62 yakın ıska, **31 saf yanlış (%25)**; yavaşlamasız hatta 72 alarmdan 10 isabet, 31 yakın ıska, 31 saf (%43). α=0.05: 69 alarmdan 27 isabet, 40 yakın ıska, **2 saf (%3)**; yavaşlamasız 22 alarmdan 0 saf. Yani %75-86 yanlış alarm rakamının büyük kısmı "eşiğe yaklaşıp dönen" durumlardı, gerçekten temelsiz alarm azdı (özellikle düşük α'da). Eşik %50 alınınca saf yanlış alarm daha da düşüyor (%5-14 / α=0.2).
+- *Deney 1 — kalibrasyon (oracle):* 28 294 tahmin (10 seed, 3 dk'da bir). Monte Carlo **gerçek λ, μ ile kalibre**: "%49" → %52 gerçekleşti, "%90" → %92; Brier 0.0025 (taban oran tahmini: 0.0055). **Kestirilen λ̂, μ̂ ile aşırı özgüvenli**: α=0.2'de "%98" → yalnızca %46 gerçekleşti, "%87" → %23; Brier 0.0100, yani taban orandan kötü. α=0.05'te Brier 0.0038, "%98" → %94, "%87" → %69, orta bantlar hâlâ aşırı özgüvenli (%50 → %22).
+- *Neden:* Kestirimler çok gürültülü. Gerçeğe oran (p10 / p50 / p90): α=0.2 → λ̂ 0.08 / 0.81 / 2.13, μ̂ 0.13 / 1.12 / 3.08 (μ̂ ortalaması 1.57, sağa yanlı); α=0.05 → λ̂ 0.48 / 0.94 / 1.49, μ̂ 0.54 / 1.02 / 1.74; α=0.02 → λ̂ 0.61 / 0.94 / 1.25, μ̂ 0.68 / 1.00 / 1.41. 1 dk pencere + α=0.2 çok az olaya dayanıyor.
+- *Sonuç:* Tahmin modeli (akış + Monte Carlo) doğru; darboğaz kestirim kalitesi. ADR-013'teki Monte Carlo'nun işe yaramamasının nedeni de buydu. **Öneri:** varsayılan α'yı 0.2'den ~0.05'e çekmek (kestirim ~2-3× daha az dağınık, saf yanlış alarm ~%3), bedel: yavaşlamaya tepki gecikir (ön uyarı süresini backtest'le yeniden ölç). Bu ADR-009'daki onaylı α=0.2'yi değiştireceği için karar kullanıcıda; kod şimdilik α=0.2'de. Ek fikir: μ̂ için sağa yanlılığı azaltan daha kararlı kestirim.
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
@@ -167,6 +173,6 @@ src/bottleneck/
   cli.py       # python -m bottleneck
   app.py       # Streamlit (Faz 3)
 tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
-examples/      # demo_single_station.py, demo_line.py
+examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```

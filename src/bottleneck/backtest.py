@@ -5,6 +5,9 @@ threshold (re-armed once the queue falls back to half the threshold).
   - early warning : an alert raised BEFORE the crossing, within the horizon
   - missed        : crossing with no early warning
   - false alarm   : alert with no crossing at that station within the horizon after it
+      - near miss : a false alarm whose queue still got close (>= near_fraction of the
+                    threshold) within the horizon: the warning was not baseless
+      - pure false alarm: the queue stayed well below the threshold
 Lead time = crossing time - alert time (how much notice the operator got).
 """
 
@@ -81,6 +84,7 @@ class BacktestResult:
     missed: int
     alerts: int
     false_alarms: int
+    near_misses: int  # subset of false_alarms
     lead_times: list[float]
 
     @property
@@ -92,12 +96,22 @@ class BacktestResult:
         return self.false_alarms / self.alerts if self.alerts else 0.0
 
     @property
+    def pure_false_alarms(self) -> int:
+        return self.false_alarms - self.near_misses
+
+    @property
+    def pure_false_alarm_rate(self) -> float:
+        return self.pure_false_alarms / self.alerts if self.alerts else 0.0
+
+    @property
     def median_lead(self) -> float | None:
         return statistics.median(self.lead_times) if self.lead_times else None
 
 
-def evaluate(results: list[RunResult], config: AlertConfig) -> BacktestResult:
-    n_cross = early = n_alerts = false_alarms = 0
+def evaluate(
+    results: list[RunResult], config: AlertConfig, near_fraction: float = 0.75
+) -> BacktestResult:
+    n_cross = early = n_alerts = false_alarms = near_misses = 0
     leads: list[float] = []
     for res in results:
         crossings = find_crossings(res.readings, config.threshold)
@@ -117,7 +131,18 @@ def evaluate(results: list[RunResult], config: AlertConfig) -> BacktestResult:
             hit = any(
                 0 <= tc - a.t_raised <= config.horizon for tc in crossings.get(a.station, [])
             )
-            false_alarms += not hit
+            if hit:
+                continue
+            false_alarms += 1
+            peak = max(
+                (
+                    x.queue_len
+                    for x in res.readings
+                    if x.station == a.station and a.t_raised <= x.t <= a.t_raised + config.horizon
+                ),
+                default=0,
+            )
+            near_misses += peak >= near_fraction * config.threshold
     return BacktestResult(
         runs=len(results),
         crossings=n_cross,
@@ -125,12 +150,15 @@ def evaluate(results: list[RunResult], config: AlertConfig) -> BacktestResult:
         missed=n_cross - early,
         alerts=n_alerts,
         false_alarms=false_alarms,
+        near_misses=near_misses,
         lead_times=leads,
     )
 
 
-def backtest(sc: Scenario, config: AlertConfig, seeds: range | list[int]) -> BacktestResult:
-    return evaluate([run_scenario(sc, config, s) for s in seeds], config)
+def backtest(
+    sc: Scenario, config: AlertConfig, seeds: range | list[int], near_fraction: float = 0.75
+) -> BacktestResult:
+    return evaluate([run_scenario(sc, config, s) for s in seeds], config, near_fraction)
 
 
 def format_backtest(r: BacktestResult, horizon: float) -> str:
@@ -139,7 +167,9 @@ def format_backtest(r: BacktestResult, horizon: float) -> str:
         [
             f"runs: {r.runs}   crossings: {r.crossings}   alerts: {r.alerts}",
             f"early warnings: {r.early_warnings}   missed: {r.missed} ({r.miss_rate:.0%})",
-            f"false alarms: {r.false_alarms} ({r.false_alarm_rate:.0%} of alerts)",
+            f"false alarms: {r.false_alarms} ({r.false_alarm_rate:.0%} of alerts): "
+            f"{r.near_misses} near misses, {r.pure_false_alarms} pure "
+            f"({r.pure_false_alarm_rate:.0%} of alerts)",
             f"median lead time: {lead} min (horizon {horizon:.0f})",
         ]
     )
