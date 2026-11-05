@@ -1,0 +1,51 @@
+# CLAUDE.md — Proje Hafızası
+
+## Proje
+**Dinamik Darboğaz (Bottleneck) ve Kuyruk Simülatörü**
+
+Fabrika üretim hattında her istasyonun (makine/operatör) işlem süresi farklıdır. Hızlı istasyondan çıkan ürünler yavaş istasyonun önünde birikir. Bu proje anlık bant/istasyon hızlarını izler, kuyruk dinamiğini simüle eder ve **proaktif uyarı** üretir:
+> "30 dk sonra C istasyonunda yığılma olacak; bandı yavaşlatın veya oraya operatör kaydırın."
+
+Ana değer: sorun olduktan sonra raporlamak değil, **olmadan önce tahmin etmek**.
+
+## Çalışma Düzeni
+- Kullanıcı projenin **mühendisi ve karar vericisidir**. Mimari ve tech stack kararları birlikte alınır. Claude tek taraflı büyük karar vermez; seçenekleri ve bir öneriyi sunar.
+- Claude gereken yerde yardım eder, yönlendirir, kod yazar, gerekçe açıklar.
+- Proje sonunda GitHub'a açık kaynak olarak yüklenecek: README, kurulum ve demo kalitesi önemli.
+- Konuşma dili: **Türkçe**. Kod, değişken adları, commit mesajları: **İngilizce**.
+
+## Hafıza Dosyaları
+| Dosya | Amaç |
+|---|---|
+| `CLAUDE.md` | Bu dosya: bağlam, kurallar, güncel durum |
+| `ROADMAP.md` | Fazlar, görevler, ilerleme |
+| `ARCHITECTURE.md` | Sistem tasarımı, matematiksel model, açık/alınmış kararlar (ADR) |
+
+Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
+
+## Kod Kuralları (tech stack netleşince genişletilecek)
+- Önce çalışan en küçük dilim (vertical slice), sonra genişletme.
+- Simülasyon çekirdeği (domain) arayüzden/IO'dan bağımsız ve test edilebilir olmalı.
+- Simülasyon deterministik olmalı: rastgelelik seed'li (tekrarlanabilir testler).
+- Her tahmin/uyarı mantığı için birim test.
+- Gereksiz soyutlama ve erken optimizasyon yok.
+
+## Alan Sözlüğü
+- **İstasyon (Station):** Bant üzerindeki bir işlem noktası (makine veya operatör).
+- **Servis süresi / hız:** İstasyonun bir ürünü işleme süresi / saniyedeki ürün sayısı (μ).
+- **Varış hızı (λ):** İstasyona gelen ürün hızı (genelde önceki istasyonun çıkış hızı).
+- **Kuyruk / tampon (Buffer):** İstasyon önünde bekleyen ürünler; kapasitesi sınırlı olabilir.
+- **Darboğaz:** Kapasitesi en düşük, kuyruğu büyüyen istasyon (λ ≥ μ).
+- **Kullanım oranı (ρ = λ/μ):** ρ ≥ 1 ise kuyruk sınırsız büyür.
+- **Starvation / Blocking:** İstasyonun girdi beklemesi / çıktısının dolu tampon yüzünden durması.
+- **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
+
+## Güncel Durum
+- **Faz:** 0 — Planlama
+- **Yapıldı:** Hafıza dosyaları; öğrenme projesi, seri hat kararları; stack önerisi yazıldı (ARCHITECTURE.md §7).
+- **Sıradaki:** İlk commit + push (kullanıcı onayıyla) → Faz 1: olay motoru.
+- **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
+- **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
+- **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (origin eklendi, henüz push yok).
+- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .`
+- **Klasör:** `C:\Users\furka\Desktop\urun-yonetimi` (ASCII yol şart, bkz. ARCHITECTURE.md kurulum notları).
