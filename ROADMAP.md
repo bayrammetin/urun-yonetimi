@@ -18,13 +18,15 @@ Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simüla
 
 **Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur. ✅ (sınırsız ve sınırlı tamponla)
 
-## Faz 2 — Proaktif Tahmin ve Uyarı
+## Faz 2 — Proaktif Tahmin ve Uyarı (tasarım: ARCHITECTURE.md ADR-008..011, onay bekliyor)
 Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
-- [ ] Anlık hız tahmini (kayan ortalama / EWMA) ile λ, μ kestirimi
-- [ ] İleri projeksiyon: horizon boyunca tampon doluluğu tahmini
-- [ ] Eşik tabanlı uyarı kuralları (tampon kapasitesine ulaşma süresi)
-- [ ] Öneri motoru: bandı yavaşlat / operatör kaydır (basit kural tabanlı)
-- [ ] Doğrulama: tahmin vs. gerçekleşen simülasyon sonucu (backtest)
+- [ ] `Reading` + `Monitor`: simülasyondan periyodik ölçüm akışı (ADR-008)
+- [ ] Zamanla değişen hız senaryosu (T anında istasyon yavaşlar), backtest için
+- [ ] λ̂, μ̂ kestirimi: EWMA, μ̂ = tamamlanan / busy süresi (ADR-009)
+- [ ] İleri projeksiyon: eşiğe kalan süre `(θ−Q)/(λ̂−μ̂)` (ADR-010)
+- [ ] Uyarı kuralları + öneri motoru (hız artır % / girişi yavaşlat %)
+- [ ] Backtest: ön uyarı süresi, kaçırma ve yanlış alarm oranı (ADR-011)
+- [ ] (Gerekirse) Monte Carlo ile taşma olasılığı
 
 **Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür.
 

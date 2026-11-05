@@ -19,7 +19,7 @@ Ana değer: sorun olduktan sonra raporlamak değil, **olmadan önce tahmin etmek
 |---|---|
 | `CLAUDE.md` | Bu dosya: bağlam, kurallar, güncel durum |
 | `ROADMAP.md` | Fazlar, görevler, ilerleme |
-| `ARCHITECTURE.md` | Sistem tasarımı, matematiksel model, açık/alınmış kararlar (ADR) |
+| `ARCHITECTURE.md` | Sistem tasarımı, matematiksel model, ADR günlüğü (kabul edilen + onay bekleyen) |
 
 Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 
@@ -41,9 +41,9 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 1 tamam → Faz 2 — Proaktif tahmin ve uyarı (başlanmadı)
+- **Faz:** 1 tamam → Faz 2 — Proaktif tahmin ve uyarı (tasarım yazıldı, kullanıcı onayı bekleniyor)
 - **Yapıldı:** Hafıza dosyaları, stack; DES motoru, Station/Buffer/Line, blocking, M/M/1 doğrulaması, metrikler (kullanım, bloke, kuyruk, bekleme), darboğaz tespiti, CLI + grafik.
-- **Sıradaki:** Faz 2: λ/μ kestirimi (EWMA/kayan ortalama) → tampon doluluğu projeksiyonu → "N dk sonra X'te yığılma" uyarısı → backtest. Önce yaklaşım için kullanıcıyla tasarım konuşulacak (ARCHITECTURE.md'ye ADR).
+- **Sıradaki:** ARCHITECTURE.md §7'deki ADR-008..011 (Reading/Monitor, EWMA, doğrusal projeksiyon, backtest) ve 3 onay sorusu → onaydan sonra Faz 2'ye başla (önce Reading+Monitor, senaryo).
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).

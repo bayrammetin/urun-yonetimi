@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **taslak**. Tech stack henüz seçilmedi; bu belge kararlar alındıkça güncellenir.
+> Durum: **Faz 1 tamam** (simülasyon çekirdeği). Faz 2 tasarımı ADR-008..011 olarak yazıldı, **onay bekliyor** (§7).
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -18,97 +18,133 @@ Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her i
 ```
 
 Bileşenler:
-- **Domain Çekirdeği:** Station, Buffer, Line, hız/servis süresi modelleri. Saf mantık, IO yok.
-- **Simülatör:** Çekirdeği zamanda ilerletir. İki rol: (a) sentetik veri üretimi, (b) what-if ve backtest.
-- **Ingest:** Dış kaynaktan olay/ölçüm alır (başta sentetik, sonra CSV/MQTT/HTTP).
+- **Domain Çekirdeği:** Item, Buffer (+ Faz 2'de Reading). Saf mantık, IO yok.
+- **Simülatör:** Olay motoru + Station + Line. İki rol: (a) sentetik veri üretimi, (b) what-if ve backtest.
+- **Ingest:** Dış kaynaktan ölçüm alır (başta sentetik, sonra CSV/MQTT/HTTP). Faz 2'de simülasyondan `Reading` üreten `Monitor` bu rolün ilk hali.
 - **Durum Deposu:** Anlık durum + kısa geçmiş (kayan pencere). Başta bellek içi.
 - **Tahmin Motoru:** λ, μ kestirimi ve ileri projeksiyon (bkz. §3).
 - **Uyarı/Öneri Motoru:** Kural tabanlı; tahmini çıktıyı aksiyona çevirir.
-- **API + Dashboard:** Durum ve uyarıları gerçek zamanlı gösterir.
+- **API + Dashboard:** Durum ve uyarıları gösterir (Faz 3).
 
-Temel ilke: **Domain çekirdeği hiçbir şeye bağımlı değildir.** Simülatör, tahmin ve arayüz çekirdeğe bağımlıdır.
+Temel ilke: **Tahmin motoru simülatörü tanımaz.** Sadece `Reading` akışı görür; böylece aynı kod gerçek sensör verisiyle de çalışır.
 
 ## 3. Matematiksel / Algoritmik Model
-Başlangıç için basit ve açıklanabilir yöntemler; karmaşıklık ancak gerekirse eklenir.
 
-**Akış dengesi (fluid / deterministik yaklaşım):**
-- Tampon değişimi: `dQ/dt = λ_i(t) − μ_i(t)`, `λ_i = μ_{i-1}` (önceki istasyonun çıkışı, starvation/blocking hariç)
-- Kapasiteye kalan süre: `t_dolma = (K_i − Q_i) / (λ_i − μ_i)` (λ > μ ise)
-- Uyarı koşulu: `t_dolma ≤ horizon` (örn. 30 dk)
+**Simülasyon (uygulandı, Faz 1):** Ayrık olay motoru. Saat bir olaydan diğerine atlar; olaylar `(zaman, sıra no)` anahtarlı min-heap'te tutulur. Aynı zamanlı olaylarda sıra no belirleyicidir (determinizm).
 
-**Hız kestirimi:** EWMA veya kayan pencere ortalaması. Trend için basit doğrusal eğim.
+**Blocking semantiği (uygulandı):** *Hizmet sonrası bloke* (blocking-after-service). İşi biten istasyon, sonraki istasyon dolu (meşgul **ve** tamponu dolu) ise ürünü elinde tutar ve yeni iş almaz; sonraki istasyon yer açınca bloke olanı serbest bırakır. İlk istasyon doluysa gelen ürün reddedilir (`rejected`).
 
-**Belirsizlik:** Servis süreleri rastgele olduğundan tek bir sayı yerine aralık/olasılık verilebilir (Monte Carlo ile N simülasyon, "30 dk içinde taşma olasılığı %X"). Bu, Faz 2'nin ikinci aşamasıdır.
+**Metrikler (uygulandı):** Zaman integralleri geçen süreye bölünür.
+- Kullanım `util` = yalnızca gerçek işleme süresi / toplam süre. Bloke süre `blocked` ayrı tutulur.
+- Ort. kuyruk = `∫ Q dt / T`; ort. bekleme = toplam bekleme / servise giren ürün. Little yasası `L = λW` testle doğrulandı.
 
-**Doğrulama:** Bilinen kuyruk teorisi sonuçları (M/M/1: ρ, ortalama kuyruk) ile simülatör testi. Tahmin motoru backtest ile ölçülür: öngörülen vs. gerçekleşen yığılma zamanı.
+**Akış dengesi (fluid) tahmini (Faz 2, ADR-008..011):**
+- Tampon değişimi: `dQ/dt = λ_i − μ_i`
+- Eşiğe kalan süre: `t_eşik = (θ_i − Q_i) / (λ_i − μ_i)` (λ > μ ise), `θ_i` uyarı seviyesi
+- Uyarı koşulu: `t_eşik ≤ horizon`
+- **μ kapasitedir, throughput değil.** Kararlı hatta çıkış hızı = giriş hızı olur; bu μ'yu değil λ'yı gösterir. Doğru kestirim: `μ̂ = tamamlanan / işleme (busy) süresi`.
+- Belirsizlik: Servis süreleri rastgele olduğundan ρ<1 iken bile kuyruk dalgalanır. Deterministik model bunu görmez; olasılıksal ikinci aşama Monte Carlo (ADR-011).
 
-**Simülasyon yaklaşımı (karar gerekli):**
-- *Discrete-event (olay tabanlı):* doğru, verimli, kuyruk sistemleri için standart.
-- *Zaman adımlı:* basit, canlı akışa ve görselleştirmeye daha yakın.
+**Doğrulama:** M/M/1 teorisi (uygulandı). Tahmin motoru backtest ile ölçülecek: öngörülen vs. gerçekleşen yığılma zamanı, yanlış alarm oranı.
 
-## 4. Veri Modeli (taslak)
+## 4. Veri Modeli
+Uygulanan:
 ```
-Station:  id, name, service_rate (ürün/dk), rate_dist, operators, status
-Buffer:   station_id, capacity, level
-Line:     ordered stations, buffers
-Reading:  station_id, timestamp, rate_in, rate_out, buffer_level
-Alert:    station_id, predicted_at, eta_minutes, severity, suggestion
+Item:     id, created_at
+Buffer:   capacity (None=sınırsız), FIFO
+Station:  name, service_time (örnekleyici), buffer, downstream/upstream, busy, blocked_item,
+          metrikler: busy_time, blocked_time, queue_area, wait_total, started, completed
+Line:     seri istasyonlar, buffer_capacity, exited, rejected
+StationStats: name, utilization, blocked, avg_queue, avg_wait, completed, throughput
+```
+Faz 2 (taslak):
+```
+Reading:  station, t, window, queue_len, arrivals, completions, busy_time, blocked_time
+Estimate: station, t, lambda_hat, mu_hat, queue_len
+Alert:    station, t_raised, eta, severity, suggestion
 ```
 
 ## 5. Kalite Hedefleri
 - **Açıklanabilirlik:** Her uyarının nedeni gösterilebilmeli (formül, girdiler). Fabrika kullanıcısı kara kutuya güvenmez.
-- **Tekrarlanabilirlik:** Seed'li simülasyon.
+- **Tekrarlanabilirlik:** Seed'li simülasyon (global `random` yok, açık `Random` örneği).
 - **Genişletilebilirlik:** Yeni dağılım, yeni kural, yeni veri kaynağı eklemek çekirdeği değiştirmemeli.
-- **Basitlik:** MVP için tek süreç, bellek içi durum; ölçeklenme sonraya.
+- **Basitlik:** MVP için tek süreç, bellek içi durum.
 
-## 6. Açık Kararlar (birlikte verilecek)
-| # | Karar | Seçenekler | Not |
-|---|---|---|---|
-| D1 | Ana dil / stack | Python (hızlı prototip, SimPy, bilimsel kütüphane) · TypeScript (tek dil, canlı UI kolay) · Python backend + React/TS frontend | Faz 1'i etkiler |
-| D2 | Simülasyon motoru | Kendi motorumuz · SimPy · zaman adımlı | Öğrenme/kontrol vs. hız |
-| D3 | Veri kaynağı | Yalnızca sentetik · CSV replay · MQTT/OPC UA | MVP için sentetik önerilir |
-| D4 | Arayüz | CLI · Streamlit/Dash · web (React) | Faz 3 |
-| D5 | Gerçek zamanlı iletim | WebSocket · SSE · polling | Faz 3 |
-| D6 | Kalıcılık | Bellek içi · SQLite · zaman serisi DB | MVP'de bellek içi |
-| D7 | Hat topolojisi | Yalnızca seri · paralel/dallanma | MVP seri |
-| D8 | Tahmin yöntemi | Deterministik akış dengesi · Monte Carlo · ML | Önce deterministik |
-| D9 | Lisans | MIT · Apache-2.0 | Açık kaynak |
-
-## 7. Alınan Kararlar (ADR günlüğü)
-Her karar için: tarih, karar, gerekçe, reddedilen alternatifler.
-
-**Kesinleşen (2026-11-05)**
-- **Proje türü:** Öğrenme projesi. Anlaşılırlık ve öğretici olmak, üretim ölçeğinden önemli.
-- **D7 Topoloji:** Yalnızca seri hat. Paralel/dallanma kapsam dışı.
-
-**Öneri — kullanıcı onayı bekleniyor (revize edilebilir)**
-| Karar | Öneri | Gerekçe |
+## 6. Karar Durumu
+| # | Karar | Durum |
 |---|---|---|
-| D1 Dil | **Python 3.12+** | Simülasyon, istatistik ve veri için en rahat ekosistem; öğrenme için okunaklı |
-| D2 Motor | **Kendi discrete-event motorumuz** (`heapq` + saat). SimPy sadece sonradan çapraz doğrulama için | Kuyruk simülasyonunun mantığını öğretir, bağımlılık yok, tam kontrol |
-| D3 Veri | **Sentetik** (simülatör üretir); sonra CSV replay | Gerçek veriye bağımlılık yok, senaryolar kontrol edilebilir |
-| D4 Arayüz | Faz 1-2: **CLI + matplotlib**. Faz 3: **Streamlit** dashboard | Hızlı sonuç; React öğrenme yükü proje odağını kaydırır |
-| D5 Canlı akış | Streamlit'in kendi yenilemesi; gerekirse FastAPI + SSE | Önce basit, ihtiyaç doğarsa ayır |
-| D6 Kalıcılık | Bellek içi; gerekirse SQLite | MVP'de gereksiz |
-| D8 Tahmin | Önce **deterministik akış dengesi** (EWMA hız + `t_dolma`), sonra **Monte Carlo** | Açıklanabilir; ML sonraya |
-| D9 Lisans | MIT | Basit, yaygın |
+| D1 | Dil/stack | ✅ ADR-001 |
+| D2 | Simülasyon motoru | ✅ ADR-002 |
+| D3 | Veri kaynağı | ✅ ADR-003 (sentetik) |
+| D4 | Arayüz | ✅ ADR-004 (CLI+matplotlib → Streamlit) |
+| D5 | Gerçek zamanlı iletim | ⏳ Faz 3'te |
+| D6 | Kalıcılık | ✅ ADR-005 (bellek içi) |
+| D7 | Topoloji | ✅ ADR-006 (seri) |
+| D8 | Tahmin yöntemi | ⏳ ADR-008..011 onay bekliyor |
+| D9 | Lisans | ✅ MIT |
 
-**Kurulum notları (2026-11-05):**
-- Makinede Python 3.11.9 var, bu yüzden hedef **Python ≥3.11** (3.12 şart değil). `uv` pip ile kuruldu: komutlar `python -m uv ...`.
-- Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: klasör ASCII adlı `urun-yonetimi`'ne taşındı. **Yola ASCII olmayan karakter koyma.**
-- Çalıştırma: `python -m uv run pytest` · `python -m uv run ruff check .`
+## 7. ADR Günlüğü
 
-**Araçlar:** `uv` (ortam/bağımlılık) · `pytest` (test) · `ruff` (lint+format) · `numpy` (dağılımlar, gerekirse) · `matplotlib` · type hints + `dataclasses`. GitHub Actions ile CI (Faz 4).
+### Kabul edilenler
+**ADR-001 — Python ≥3.11, uv, pytest, ruff (2026-11-05).** Simülasyon/istatistik ekosistemi, okunaklılık. Makinede 3.11.9 var, 3.12 şart değil. Reddedilen: TypeScript (tek dil avantajı, ama ekosistem zayıf), Python+React (öğrenme yükü).
 
-**Önerilen klasör yapısı**
+**ADR-002 — Kendi discrete-event motoru (2026-11-05).** `heapq` + saat. Kuyruk mantığını öğretir, bağımlılık yok, tam kontrol. Reddedilen: SimPy (sonra çapraz doğrulama için olabilir), zaman adımlı (çoğu adım boşa, hassasiyet/hız ödünleşimi).
+
+**ADR-003 — Sentetik veri (2026-11-05).** "Sentetik" = simülatörün seed'li rastgelelikle ürettiği veri. Sonra CSV replay. Tahmin kodu veri kaynağını bilmez (§2).
+
+**ADR-004 — Arayüz (2026-11-05).** Faz 1-2 CLI + matplotlib, Faz 3 Streamlit. Reddedilen: React.
+
+**ADR-005 — Kalıcılık yok (2026-11-05).** Bellek içi; gerekirse SQLite.
+
+**ADR-006 — Yalnızca seri hat (2026-11-05).** Paralel/dallanma kapsam dışı.
+
+**ADR-007 — Darboğaz = en yüksek kullanım (2026-11-05).** İlk sürüm "en büyük ortalama kuyruk" idi. Sınırlı tamponda yanlış istasyonu seçti (C yerine B): kuyruk kapasiteyle kırpılıyor ve darboğazın önündeki istasyonlar sırf bloke oldukları için dolu görünüyor. Kullanım yalnızca gerçek işleme süresini saydığından bloke/aç kalan istasyonlar yanıltmıyor; eşitlikte kuyruk belirleyici. Regresyon testi var. Ders: Faz 2 kuyruk uzunluğuna tek başına güvenmemeli.
+
+### Öneri — onay bekliyor (Faz 2)
+
+**ADR-008 — Gözlem arayüzü: `Reading` akışı.**
+- *Karar:* Bir `Monitor` her `Δt` simülasyon süresinde (varsayılan 1 birim) her istasyon için `Reading` üretir: pencere içi varış, tamamlanan, busy süresi, bloke süresi, anlık kuyruk. Tahmin motoru yalnızca `Reading` tüketir (`forecast/`, saf Python, simülatörü import etmez).
+- *Gerekçe:* §2 ilkesi; aynı tahmin kodu ileride CSV/sensör verisiyle çalışır; tahmin bağımsız test edilir.
+- *Zaman birimi:* 1 simülasyon birimi = 1 dakika (CLI'da "dk" bu kabulle yazılır).
+- *Reddedilen:* Tahminin doğrudan `Station` nesnelerini okuması (hızlı ama simülasyona bağlar, gerçek veriyle kullanılamaz).
+
+**ADR-009 — Kestirim: pencere başına hız + EWMA, μ busy süresine bölünür.**
+- *Karar:* `λ̂` = pencere varışı / Δt, `μ̂` = tamamlanan / busy süresi (busy ≈ 0 ise önceki değer korunur). İkisi de EWMA ile yumuşatılır: `x̂ ← α·x + (1-α)·x̂`, varsayılan α = 0.2. Parametreler ayarlanabilir; backtest ile seçilir.
+- *Gerekçe:* Basit, tek satır, yeni veriye kayan pencereden hızlı tepki verir, bellek tutmaz. μ'yu throughput'tan değil busy süresinden almak şart (§3); aksi halde darboğaz görünmez.
+- *Reddedilen:* Kayan pencere ortalaması (iki parametre, ani değişimde gecikmeli, eski veriyi eşit sayar). Kalman/ML (öğrenme projesi için aşırı, açıklaması zor).
+
+**ADR-010 — Projeksiyon: doğrusal akış dengesi; sınırlı tamponda doluluk, sınırsızda `θ` seviyesi.**
+- *Karar:* `t_eşik = (θ − Q)/(λ̂ − μ̂)`. Sınırlı tamponda `θ = fraction · kapasite` (varsayılan %90). Sınırsız tamponda kapasite olmadığından kullanıcı bir uyarı seviyesi verir (varsayılan: 20 ürün). `t_eşik ≤ horizon` (varsayılan 30 dk) ise uyarı. `λ̂ ≤ μ̂` ise uyarı yok.
+- *Bloke yayılımı:* İstasyon dolup yukarıyı bloke edince ona ayrıca uyarı verilmez; uyarı darboğaz istasyonu için verilir ve öneri metni yukarıdaki yayılımı belirtir. Kademeli yayılım simülasyonu bu aşamada yok.
+- *Öneri kuralı:* Gerekli μ artışı `%((λ̂/μ̂ − 1)·100)`; alternatif olarak giriş hızını `μ̂`'ya indirmek. Metin: "C istasyonunda ~28 dk sonra yığılma bekleniyor; hızını %33 artırın veya girişi %25 yavaşlatın."
+- *Gerekçe:* Açıklanabilir, formülü uyarıda gösterilebilir. Sapma kaynağı net: gürültü yüzünden ρ<1'de bile geçici yığılmayı kaçırır (ADR-011 bunu ele alır).
+- *Reddedilen:* Doğrudan ileri simülasyon (Monte Carlo) ilk adım olarak: doğru ama önce basit yöntemin nerede yanıldığını görmek istiyoruz.
+
+**ADR-011 — Doğrulama: senaryolu backtest; Monte Carlo ikinci aşama.**
+- *Karar:* Simülasyona zamanla değişen hız senaryosu eklenir (T anında istasyon hızı düşer; `Station.service_time` değiştirilir). Backtest ölçütleri: **ön uyarı süresi** (gerçek eşik aşımı − uyarı zamanı), **kaçırma oranı**, **yanlış alarm oranı** (uyarı verilip horizon içinde eşik aşılmaması). Faz 2'nin çıkış kriteri bunlara bağlanır. Sonuç yetersizse ikinci aşamada Monte Carlo ("30 dk içinde taşma olasılığı %X") eklenir.
+- *Gerekçe:* Hatayı sayıya dökmeden "iyi tahmin" iddiası boş olur; ilk yöntemin zayıflığı ölçülünce Monte Carlo'nun değeri kanıtlanır.
+
+**Onay beklenen sorular**
+1. ADR-009: EWMA (α=0.2) ile başlayalım mı? *(öneri: evet)*
+2. ADR-010: Sınırsız tampon için varsayılan uyarı seviyesi 20 ürün ve sınırlıda %90 doluluk uygun mu? *(öneri: evet, ayarlanabilir)*
+3. ADR-008: 1 simülasyon birimi = 1 dakika kabulü uygun mu? *(öneri: evet)*
+
+## 8. Kurulum Notları
+- Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
+- Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
+- Çalıştırma: `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m bottleneck --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png`
+- Matplotlib şu an yalnızca dev grubunda; README aşamasında isteğe bağlı `plot` ekstrası yapılabilir.
+
+## 9. Klasör Yapısı (güncel)
 ```
 src/bottleneck/
-  domain/      # Station, Buffer, Line (saf mantık)
-  sim/         # olay motoru, dağılımlar
-  forecast/    # hız kestirimi, projeksiyon, uyarı kuralları
-  cli.py
+  domain/      # Item, Buffer (+ Reading, Faz 2)
+  sim/         # engine, distributions, station, line (+ monitor, senaryolar, Faz 2)
+  forecast/    # estimator, projection, alerts (Faz 2, henüz boş)
+  report.py    # tablo + grafik
+  cli.py       # python -m bottleneck
   app.py       # Streamlit (Faz 3)
-tests/
-scenarios/     # örnek hat konfigürasyonları (YAML/JSON)
-docs/
+tests/         # test_engine, test_station, test_mm1, test_line, test_report
+examples/      # demo_single_station.py, demo_line.py
+scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```
