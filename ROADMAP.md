@@ -9,10 +9,10 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 
 ## Faz 1 — Simülasyon Çekirdeği (MVP'nin kalbi)
 Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simülasyonu.
-- [~] Veri modeli: Station, Buffer (bitti), Line (sırada)
+- [x] Veri modeli: Station, Buffer, Line (`sim/line.py`, sınırsız tampon)
 - [x] Ayrık olay (discrete-event) motoru: `sim/engine.py` (heapq + saat, deterministik sıralama)
 - [~] Servis süresi dağılımları: sabit + üstel bitti, normal sırada; seed'li rastgelelik
-- [ ] Metrikler: kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
+- [~] Metrikler (kullanım, ort. kuyruk, throughput, darboğaz tespiti bitti; bekleme süresi/sınırlı tampon sırada): kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
 - [x] Birim testler: M/M/1 analitik doğrulama (`tests/test_mm1.py`)
 - [ ] Çıktı: CLI'da tablo/grafik
 
