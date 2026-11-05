@@ -92,6 +92,16 @@ def _render(live: LiveSession) -> None:
         st.warning(f"**t={a.t_raised:.0f} min** · {a.suggestion}")
 
 
+@st.fragment(run_every=1)
+def _live_view() -> None:
+    """Re-runs every second on its own. Always the same fragment (never swapped out on
+    pause or restart); when paused it only redraws."""
+    live: LiveSession = st.session_state.live
+    if st.session_state.get("running", False):
+        live.advance(st.session_state.speed)
+    _render(live)
+
+
 def main() -> None:
     st.set_page_config(page_title="Bottleneck simulator", layout="wide")
     st.title("Dynamic bottleneck and queue simulator")
@@ -103,6 +113,7 @@ def main() -> None:
         st.session_state.live = LiveSession(scenario, config, seed)
         st.session_state.speed = speed
         st.session_state.running = True
+        st.session_state.run_id = st.session_state.get("run_id", 0) + 1
 
     live: LiveSession | None = st.session_state.get("live")
     if live is None:
@@ -111,14 +122,12 @@ def main() -> None:
 
     running = st.session_state.get("running", False)
     if st.button("Pause" if running else "Resume"):
-        st.session_state.running = running = not running
+        st.session_state.running = not running
 
-    def tick() -> None:
-        if st.session_state.get("running", False):
-            live.advance(st.session_state.speed)
-        _render(live)
-
-    st.fragment(run_every=1 if running else None)(tick)()
+    # A new key per restart gives the browser a fresh element tree instead of patching the
+    # old charts in place (station count and series can change between runs).
+    with st.container(key=f"run-{st.session_state.run_id}"):
+        _live_view()
 
 
 main()
