@@ -18,17 +18,17 @@ Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simüla
 
 **Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur. ✅ (sınırsız ve sınırlı tamponla)
 
-## Faz 2 — Proaktif Tahmin ve Uyarı (tasarım kabul edildi: ARCHITECTURE.md ADR-008..011; koda başlama onayı bekleniyor)
+## Faz 2 — Proaktif Tahmin ve Uyarı (ilk dilim kodlandı, kalite iyileştirmesi açık; bkz. ADR-012)
 Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
-- [ ] `Reading` + `Monitor`: simülasyondan periyodik ölçüm akışı (ADR-008)
-- [ ] Zamanla değişen hız senaryosu (T anında istasyon yavaşlar), backtest için
-- [ ] λ̂, μ̂ kestirimi: EWMA, μ̂ = tamamlanan / busy süresi (ADR-009)
-- [ ] İleri projeksiyon: eşiğe kalan süre `(θ−Q)/(λ̂−μ̂)` (ADR-010)
-- [ ] Uyarı kuralları + öneri motoru (hız artır % / girişi yavaşlat %)
-- [ ] Backtest: ön uyarı süresi, kaçırma ve yanlış alarm oranı (ADR-011)
-- [ ] (Gerekirse) Monte Carlo ile taşma olasılığı
+- [x] `Reading` + `Monitor`: simülasyondan periyodik ölçüm akışı (ADR-008)
+- [x] Zamanla değişen hız senaryosu (T anında istasyon yavaşlar), backtest için
+- [x] λ̂, μ̂ kestirimi: EWMA, μ̂ = tamamlanan / busy süresi (ADR-009)
+- [x] İleri projeksiyon: eşiğe kalan süre `(θ−Q)/(λ̂−μ̂)` (ADR-010)
+- [x] Uyarı kuralları + öneri motoru (hız artır % / girişi yavaşlat %)
+- [x] Backtest: ön uyarı süresi, kaçırma ve yanlış alarm oranı (ADR-011)
+- [ ] Yanlış alarmı azalt: Monte Carlo ile taşma olasılığı (backtest bunun gerektiğini gösterdi, ADR-012) veya daha iyi kestirim (daha uzun pencere, düşük α)
 
-**Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür.
+**Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ⚠ Kısmen: ön uyarı ve ölçüm var (kaçırma %11, medyan 14.5 dk), ama yanlış alarm %75 (ADR-012).
 
 ## Faz 3 — Canlı Veri Akışı ve Dashboard
 - [ ] Veri girişi arayüzü (sentetik üretici + olası MQTT/HTTP/CSV)

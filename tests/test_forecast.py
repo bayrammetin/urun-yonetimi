@@ -1,0 +1,135 @@
+import pytest
+
+from bottleneck.domain.reading import Reading
+from bottleneck.forecast.alerts import Alert, AlertConfig, AlertEngine
+from bottleneck.forecast.estimator import Estimator
+from bottleneck.forecast.projection import time_to_threshold
+
+
+def reading(
+    t: float, queue: int, arrivals: int, completions: int, busy: float, station: str = "C"
+) -> Reading:
+    return Reading(station, t, 1.0, queue, arrivals, completions, busy, 0.0)
+
+
+# --- projection -------------------------------------------------------------------------
+
+
+def test_time_to_threshold_linear_growth() -> None:
+    # Queue 4, threshold 10, grows by 0.2/min -> 30 min.
+    assert time_to_threshold(4, 10, lam=0.5, mu=0.3) == pytest.approx(30)
+
+
+def test_time_to_threshold_never_when_service_keeps_up() -> None:
+    assert time_to_threshold(4, 10, lam=0.3, mu=0.3) is None
+    assert time_to_threshold(4, 10, lam=0.2, mu=0.3) is None
+
+
+def test_time_to_threshold_zero_when_already_there() -> None:
+    assert time_to_threshold(12, 10, lam=0.1, mu=0.5) == 0.0
+
+
+# --- estimator --------------------------------------------------------------------------
+
+
+def test_mu_is_capacity_not_throughput() -> None:
+    # Busy 0.25 per window while finishing 1 item -> capacity mu = 4, even though
+    # throughput is just 1 item per window.
+    est = Estimator(alpha=0.5)
+    for t in range(1, 30):
+        last = est.update(reading(t, 0, arrivals=1, completions=1, busy=0.25))
+    assert last.mu_hat == pytest.approx(4.0)
+    assert last.lambda_hat == pytest.approx(1.0)
+
+
+def test_estimator_tracks_a_rate_change() -> None:
+    est = Estimator(alpha=0.2)
+    for t in range(1, 50):
+        est.update(reading(t, 0, arrivals=1, completions=1, busy=1.0))
+    for t in range(50, 100):
+        last = est.update(reading(t, 0, arrivals=1, completions=1, busy=4.0))
+    assert last.mu_hat == pytest.approx(0.25, rel=0.01)
+
+
+def test_mu_unknown_until_station_has_worked() -> None:
+    est = Estimator()
+    assert est.update(reading(1, 0, arrivals=1, completions=0, busy=0.0)).mu_hat is None
+
+
+def test_estimator_rejects_bad_alpha() -> None:
+    with pytest.raises(ValueError):
+        Estimator(alpha=0)
+
+
+# --- alerts -----------------------------------------------------------------------------
+
+
+def feed_growing(engine: AlertEngine, n: int, start_queue: int = 0) -> list[Alert]:
+    """lambda = 1/min, mu = 0.5/min (busy all the time, one completion per 2 min)."""
+    alerts = []
+    for i in range(1, n + 1):
+        a = engine.feed(reading(i, start_queue + i // 2, arrivals=1, completions=i % 2, busy=1.0))
+        if a:
+            alerts.append(a)
+    return alerts
+
+
+def test_alert_raised_once_with_eta_and_explanation() -> None:
+    engine = AlertEngine(AlertConfig(unbounded_level=20, horizon=30, warmup=5, confirm=1))
+    alerts = feed_growing(engine, 40)
+    assert len(alerts) == 1  # no repeats while the condition persists
+    a = alerts[0]
+    assert a.station == "C"
+    assert 0 < a.eta <= 30
+    assert a.estimate.mu_hat is not None and a.estimate.lambda_hat > a.estimate.mu_hat
+    assert "station C" in a.suggestion and "%" in a.suggestion
+
+
+def test_no_alert_when_service_keeps_up() -> None:
+    engine = AlertEngine(AlertConfig(warmup=5, confirm=1))
+    for i in range(1, 100):
+        assert engine.feed(reading(i, 3, arrivals=1, completions=1, busy=0.5)) is None
+
+
+def test_no_alert_during_warmup() -> None:
+    engine = AlertEngine(AlertConfig(warmup=100, confirm=1))
+    assert feed_growing(engine, 40, start_queue=25) == []
+
+
+def test_confirm_debounces_one_off_spikes() -> None:
+    engine = AlertEngine(AlertConfig(warmup=1, confirm=3, alpha=1.0))
+    # One reading looks dangerous (lambda 3, mu 1, queue 19), then calm again.
+    assert engine.feed(reading(1, 0, 1, 1, 1.0)) is None
+    assert engine.feed(reading(2, 19, 3, 1, 1.0)) is None
+    assert engine.feed(reading(3, 0, 1, 1, 1.0)) is None
+
+
+def test_rearm_allows_second_alert_after_calm_period() -> None:
+    engine = AlertEngine(AlertConfig(warmup=1, confirm=1, rearm=2, alpha=1.0))
+    danger = reading(1, 19, 3, 1, 1.0)
+    calm = reading(2, 0, 1, 2, 1.0)
+    assert engine.feed(danger) is not None
+    assert engine.feed(danger) is None  # still active
+    engine.feed(calm)
+    engine.feed(calm)  # two calm readings -> rearmed
+    assert engine.feed(danger) is not None
+
+
+def test_already_congested_alert_has_zero_eta() -> None:
+    engine = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0))
+    a = engine.feed(reading(1, 25, 1, 1, 1.0))
+    assert a is not None and a.eta == 0
+    assert "already congested" in a.suggestion
+
+
+def test_bounded_buffer_threshold_is_fraction_of_capacity() -> None:
+    assert AlertConfig(buffer_capacity=10, capacity_fraction=0.9).threshold == pytest.approx(9)
+    assert AlertConfig(buffer_capacity=None, unbounded_level=20).threshold == 20
+
+
+def test_suggestion_numbers() -> None:
+    # lambda 1, mu 0.25: speed up by 300%, slow the input by 75%.
+    engine = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0))
+    a = engine.feed(reading(1, 15, arrivals=1, completions=1, busy=4.0))
+    assert a is not None
+    assert "300%" in a.suggestion and "75%" in a.suggestion

@@ -41,11 +41,11 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 1 tamam → Faz 2 — Proaktif tahmin ve uyarı (tasarım kabul edildi, koda başlamak için kullanıcı onayı bekleniyor)
-- **Yapıldı:** Hafıza dosyaları, stack; DES motoru, Station/Buffer/Line, blocking, M/M/1 doğrulaması, metrikler (kullanım, bloke, kuyruk, bekleme), darboğaz tespiti, CLI + grafik.
-- **Sıradaki:** Kullanıcı "başla" deyince Faz 2: önce `Reading` + `Monitor`, sonra hız değişim senaryosu, EWMA kestirimi, projeksiyon, uyarı, backtest. ADR-008..011 kabul edildi (EWMA α=0.2, %90 / 20 ürün eşiği, 1 birim = 1 dk). **Onay gelmeden Faz 2 kodu yazma.**
+- **Faz:** 2 — Proaktif tahmin ve uyarı: ilk dilim kodlandı, kalite sorunu açık (ADR-012 onay bekliyor)
+- **Yapıldı:** Faz 1 tamam. Faz 2: Reading + Monitor, `slow_down` senaryosu, EWMA kestirimi, projeksiyon, uyarı + öneri, backtest, CLI (`--slow`, `--alerts`, `--backtest N`). 54 test yeşil.
+- **Sıradaki:** Backtest: kaçırma %11, medyan ön uyarı 14.5 dk, ama **yanlış alarm %75**. Kullanıcı karar verecek: Monte Carlo mu, daha iyi kestirim mi, güvenilirlik eşiği mi (ADR-012). Faz 3'e geçmeden önce çıkış kriteri bu.
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).
-- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m bottleneck --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png`
+- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m bottleneck --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png` · `... --means 4 5 4 3 4 --arrival 6 --until 2000 --slow C 500 3 --backtest 20`
 - **Klasör:** `C:\Users\furka\Desktop\urun-yonetimi` (ASCII yol şart, bkz. ARCHITECTURE.md kurulum notları).

@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 tamam** (simülasyon çekirdeği). Faz 2 tasarımı (ADR-008..011) **kabul edildi**; Faz 2 koduna başlamak için kullanıcı onayı bekleniyor.
+> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi: ADR-012 (onay bekliyor).
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -125,6 +125,14 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Karar:* Simülasyona zamanla değişen hız senaryosu eklenir (T anında istasyon hızı düşer; `Station.service_time` değiştirilir). Backtest ölçütleri: **ön uyarı süresi** (gerçek eşik aşımı − uyarı zamanı), **kaçırma oranı**, **yanlış alarm oranı** (uyarı verilip horizon içinde eşik aşılmaması). Faz 2'nin çıkış kriteri bunlara bağlanır. Sonuç yetersizse ikinci aşamada Monte Carlo ("30 dk içinde taşma olasılığı %X") eklenir.
 - *Gerekçe:* Hatayı sayıya dökmeden "iyi tahmin" iddiası boş olur; ilk yöntemin zayıflığı ölçülünce Monte Carlo'nun değeri kanıtlanır.
 
+### Faz 2 uygulama bulguları (2026-11-05)
+
+**ADR-012 — Backtest sonucu: saf akış tahmini gürültüde yanlış alarm üretiyor (ONAY BEKLİYOR).**
+- *Uygulanan sapmalar:* (1) ADR-009'daki μ̂, pencere başına `tamamlanan/busy` oranının EWMA'sı olarak yazılmıştı; 1 dk pencerede 0 veya 1 tamamlanma olduğundan oran 0 ile çok büyük değerler arasında zıpladı (sıfıra bölme hatası + %94 yanlış alarm). Şimdi pay ve payda ayrı EWMA'lanıp sonradan bölünüyor. (2) `confirm=5`: koşul üst üste 5 okuma sürmeden alarm yok (debounce). (3) Aynı istasyon için tekrar alarm, 5 sakin okumadan sonra (`rearm`).
+- *Ölçüm* (hat 4 5 4 3 4, varış 6, C istasyonu t=500'de 3× yavaşlıyor, 20 seed, α=0.2, horizon 30, eşik 20 ürün): 27 aşım, ön uyarı 24, **kaçırma %11, medyan ön uyarı 14.5 dk, yanlış alarm %75** (124 alarm). Debounce ve düşük α yanlış alarmı düşürüyor ama kaçırmayı artırıyor (α=0.05, confirm=10: yanlış alarm %58, kaçırma %37). Ödünleşim var, ayar tek başına çözmüyor.
+- *Neden:* λ̂ ve μ̂ yalnızca ~5-10 dakikalık veriden kestiriliyor ve o aralıkta 1-2 olay var. Kestirimler arada absürt değerlere gidiyor (örn. μ̂=0.006) ve öneri yüzdeleri anlamsızlaşıyor. Küçük tamponda (kapasite 5) "dolu" zaten sık, doğal bir olay: aşım sayısı çok yüksek, tahmin anlamsız.
+- *Öneri:* (a) Yeterli veri/güvenilirlik yoksa alarm verme; (b) Monte Carlo ile "30 dk içinde taşma olasılığı %X" (ADR-011'in ikinci aşaması); (c) öneri yüzdelerini makul aralığa kırp. Karar kullanıcıda.
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
@@ -134,13 +142,14 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 ## 9. Klasör Yapısı (güncel)
 ```
 src/bottleneck/
-  domain/      # Item, Buffer (+ Reading, Faz 2)
-  sim/         # engine, distributions, station, line (+ monitor, senaryolar, Faz 2)
-  forecast/    # estimator, projection, alerts (Faz 2, henüz boş)
+  domain/      # Item, Buffer, Reading
+  sim/         # engine, distributions, station, line, monitor, scenario
+  forecast/    # estimator, projection, alerts (simülatörü import etmez)
+  backtest.py  # senaryo + ground truth + kaçırma/yanlış alarm/ön uyarı ölçümü
   report.py    # tablo + grafik
   cli.py       # python -m bottleneck
   app.py       # Streamlit (Faz 3)
-tests/         # test_engine, test_station, test_mm1, test_line, test_report
+tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_backtest
 examples/      # demo_single_station.py, demo_line.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```

@@ -30,6 +30,7 @@ class Station:
         self.upstream: Station | None = None
         self.busy = False
         self.blocked_item: Item | None = None
+        self.arrivals = 0  # items that reached this station (served or queued)
         self.completed = 0
         # Metrics: time-integrals, divided by elapsed time they give averages.
         self.busy_time = 0.0  # actually processing
@@ -57,6 +58,7 @@ class Station:
     def arrive(self, item: Item) -> None:
         """An item reaches this station: serve it now if idle, otherwise queue it."""
         self._accumulate()
+        self.arrivals += 1
         if self.busy:
             self.buffer.put(item)
             self._queued_at[item.id] = self.engine.now
