@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 tamam** (simülasyon çekirdeği). Faz 2 tasarımı ADR-008..011 olarak yazıldı, **onay bekliyor** (§7).
+> Durum: **Faz 1 tamam** (simülasyon çekirdeği). Faz 2 tasarımı (ADR-008..011) **kabul edildi**; Faz 2 koduna başlamak için kullanıcı onayı bekleniyor.
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -80,7 +80,7 @@ Alert:    station, t_raised, eta, severity, suggestion
 | D5 | Gerçek zamanlı iletim | ⏳ Faz 3'te |
 | D6 | Kalıcılık | ✅ ADR-005 (bellek içi) |
 | D7 | Topoloji | ✅ ADR-006 (seri) |
-| D8 | Tahmin yöntemi | ⏳ ADR-008..011 onay bekliyor |
+| D8 | Tahmin yöntemi | ✅ ADR-008..011 (2026-11-05) |
 | D9 | Lisans | ✅ MIT |
 
 ## 7. ADR Günlüğü
@@ -100,7 +100,8 @@ Alert:    station, t_raised, eta, severity, suggestion
 
 **ADR-007 — Darboğaz = en yüksek kullanım (2026-11-05).** İlk sürüm "en büyük ortalama kuyruk" idi. Sınırlı tamponda yanlış istasyonu seçti (C yerine B): kuyruk kapasiteyle kırpılıyor ve darboğazın önündeki istasyonlar sırf bloke oldukları için dolu görünüyor. Kullanım yalnızca gerçek işleme süresini saydığından bloke/aç kalan istasyonlar yanıltmıyor; eşitlikte kuyruk belirleyici. Regresyon testi var. Ders: Faz 2 kuyruk uzunluğuna tek başına güvenmemeli.
 
-### Öneri — onay bekliyor (Faz 2)
+### Kabul edilenler — Faz 2 tasarımı (2026-11-05)
+Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı %90 doluluk, sınırsız 20 ürün), 1 birim = 1 dk. Parametreler ayarlanabilir kalır; backtest sonuçlarına göre değişebilir.
 
 **ADR-008 — Gözlem arayüzü: `Reading` akışı.**
 - *Karar:* Bir `Monitor` her `Δt` simülasyon süresinde (varsayılan 1 birim) her istasyon için `Reading` üretir: pencere içi varış, tamamlanan, busy süresi, bloke süresi, anlık kuyruk. Tahmin motoru yalnızca `Reading` tüketir (`forecast/`, saf Python, simülatörü import etmez).
@@ -123,11 +124,6 @@ Alert:    station, t_raised, eta, severity, suggestion
 **ADR-011 — Doğrulama: senaryolu backtest; Monte Carlo ikinci aşama.**
 - *Karar:* Simülasyona zamanla değişen hız senaryosu eklenir (T anında istasyon hızı düşer; `Station.service_time` değiştirilir). Backtest ölçütleri: **ön uyarı süresi** (gerçek eşik aşımı − uyarı zamanı), **kaçırma oranı**, **yanlış alarm oranı** (uyarı verilip horizon içinde eşik aşılmaması). Faz 2'nin çıkış kriteri bunlara bağlanır. Sonuç yetersizse ikinci aşamada Monte Carlo ("30 dk içinde taşma olasılığı %X") eklenir.
 - *Gerekçe:* Hatayı sayıya dökmeden "iyi tahmin" iddiası boş olur; ilk yöntemin zayıflığı ölçülünce Monte Carlo'nun değeri kanıtlanır.
-
-**Onay beklenen sorular**
-1. ADR-009: EWMA (α=0.2) ile başlayalım mı? *(öneri: evet)*
-2. ADR-010: Sınırsız tampon için varsayılan uyarı seviyesi 20 ürün ve sınırlıda %90 doluluk uygun mu? *(öneri: evet, ayarlanabilir)*
-3. ADR-008: 1 simülasyon birimi = 1 dakika kabulü uygun mu? *(öneri: evet)*
 
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.

@@ -18,7 +18,7 @@ Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simüla
 
 **Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur. ✅ (sınırsız ve sınırlı tamponla)
 
-## Faz 2 — Proaktif Tahmin ve Uyarı (tasarım: ARCHITECTURE.md ADR-008..011, onay bekliyor)
+## Faz 2 — Proaktif Tahmin ve Uyarı (tasarım kabul edildi: ARCHITECTURE.md ADR-008..011; koda başlama onayı bekleniyor)
 Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [ ] `Reading` + `Monitor`: simülasyondan periyodik ölçüm akışı (ADR-008)
 - [ ] Zamanla değişen hız senaryosu (T anında istasyon yavaşlar), backtest için

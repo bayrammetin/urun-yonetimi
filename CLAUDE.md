@@ -41,9 +41,9 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 1 tamam → Faz 2 — Proaktif tahmin ve uyarı (tasarım yazıldı, kullanıcı onayı bekleniyor)
+- **Faz:** 1 tamam → Faz 2 — Proaktif tahmin ve uyarı (tasarım kabul edildi, koda başlamak için kullanıcı onayı bekleniyor)
 - **Yapıldı:** Hafıza dosyaları, stack; DES motoru, Station/Buffer/Line, blocking, M/M/1 doğrulaması, metrikler (kullanım, bloke, kuyruk, bekleme), darboğaz tespiti, CLI + grafik.
-- **Sıradaki:** ARCHITECTURE.md §7'deki ADR-008..011 (Reading/Monitor, EWMA, doğrusal projeksiyon, backtest) ve 3 onay sorusu → onaydan sonra Faz 2'ye başla (önce Reading+Monitor, senaryo).
+- **Sıradaki:** Kullanıcı "başla" deyince Faz 2: önce `Reading` + `Monitor`, sonra hız değişim senaryosu, EWMA kestirimi, projeksiyon, uyarı, backtest. ADR-008..011 kabul edildi (EWMA α=0.2, %90 / 20 ürün eşiği, 1 birim = 1 dk). **Onay gelmeden Faz 2 kodu yazma.**
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).
