@@ -41,11 +41,11 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 1 — Simülasyon çekirdeği (olay motoru bitti)
+- **Faz:** 1 — Simülasyon çekirdeği (motor, Station, Buffer, M/M/1 doğrulaması bitti)
 - **Yapıldı:** Hafıza dosyaları; öğrenme projesi, seri hat kararları; stack önerisi yazıldı (ARCHITECTURE.md §7).
-- **Sıradaki:** Veri modeli (Station, Buffer, Line) → tek istasyon M/M/1 doğrulaması → seri hat. Push henüz yapılmadı (onay bekliyor). Grafik arayüz: Streamlit, Faz 3.
+- **Sıradaki:** Seri hat (Line): istasyonları bağla, sonra sınırlı tampon (blocking) → metrikler/CLI. Grafik arayüz: Streamlit, Faz 3.
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
-- **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (origin eklendi, henüz push yok).
+- **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (ilk push yapıldı).
 - **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .`
 - **Klasör:** `C:\Users\furka\Desktop\urun-yonetimi` (ASCII yol şart, bkz. ARCHITECTURE.md kurulum notları).

@@ -13,7 +13,7 @@ Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simüla
 - [x] Ayrık olay (discrete-event) motoru: `sim/engine.py` (heapq + saat, deterministik sıralama)
 - [~] Servis süresi dağılımları: sabit + üstel bitti, normal sırada; seed'li rastgelelik
 - [ ] Metrikler: kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
-- [ ] Birim testler (bilinen analitik sonuçlarla doğrulama, örn. M/M/1)
+- [x] Birim testler: M/M/1 analitik doğrulama (`tests/test_mm1.py`)
 - [ ] Çıktı: CLI'da tablo/grafik
 
 **Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur.
