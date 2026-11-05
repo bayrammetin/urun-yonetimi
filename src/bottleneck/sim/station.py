@@ -35,6 +35,9 @@ class Station:
         self.busy_time = 0.0  # actually processing
         self.blocked_time = 0.0  # finished but unable to pass the item on
         self.queue_area = 0.0
+        self.wait_total = 0.0  # summed time items spent waiting in the buffer
+        self.started = 0  # items that began service (waiting time 0 if no queue)
+        self._queued_at: dict[int, float] = {}
         self._last_change = 0.0
 
     def _accumulate(self) -> None:
@@ -56,10 +59,13 @@ class Station:
         self._accumulate()
         if self.busy:
             self.buffer.put(item)
+            self._queued_at[item.id] = self.engine.now
         else:
             self._start(item)
 
     def _start(self, item: Item) -> None:
+        self.started += 1
+        self.wait_total += self.engine.now - self._queued_at.pop(item.id, self.engine.now)
         self.busy = True
         # The only place randomness enters: how long this item takes.
         self.engine.schedule(self.service_time(), lambda: self._finish(item))

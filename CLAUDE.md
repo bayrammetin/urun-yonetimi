@@ -41,11 +41,11 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 1 — Simülasyon çekirdeği (motor, Station, Buffer, Line, blocking, M/M/1 ve darboğaz tespiti bitti)
-- **Yapıldı:** Hafıza dosyaları; öğrenme projesi, seri hat kararları; stack önerisi yazıldı (ARCHITECTURE.md §7).
-- **Sıradaki:** Bekleme süresi metriği → CLI tablo/grafik (matplotlib) → Faz 1 çıkış kriteri tamam → Faz 2 (tahmin). Push bekliyor (blocking commit'i). Grafik arayüz: Streamlit, Faz 3.
+- **Faz:** 1 tamam → Faz 2 — Proaktif tahmin ve uyarı (başlanmadı)
+- **Yapıldı:** Hafıza dosyaları, stack; DES motoru, Station/Buffer/Line, blocking, M/M/1 doğrulaması, metrikler (kullanım, bloke, kuyruk, bekleme), darboğaz tespiti, CLI + grafik.
+- **Sıradaki:** Faz 2: λ/μ kestirimi (EWMA/kayan ortalama) → tampon doluluğu projeksiyonu → "N dk sonra X'te yığılma" uyarısı → backtest. Önce yaklaşım için kullanıcıyla tasarım konuşulacak (ARCHITECTURE.md'ye ADR).
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
-- **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (ilk push yapıldı).
-- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .`
+- **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).
+- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m bottleneck --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png`
 - **Klasör:** `C:\Users\furka\Desktop\urun-yonetimi` (ASCII yol şart, bkz. ARCHITECTURE.md kurulum notları).

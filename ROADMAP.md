@@ -7,16 +7,16 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Açık kararlar: dil/stack, arayüz tipi (grafik arayüz: Streamlit, Faz 3) (bkz. ARCHITECTURE.md §6-7)
 - [x] Repo yapısı, lisans, .gitignore, ilk commit
 
-## Faz 1 — Simülasyon Çekirdeği (MVP'nin kalbi)
+## Faz 1 — Simülasyon Çekirdeği (MVP'nin kalbi) ✅ TAMAM
 Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simülasyonu.
 - [x] Veri modeli: Station, Buffer, Line (`sim/line.py`), sınırlı tampon + blocking
 - [x] Ayrık olay (discrete-event) motoru: `sim/engine.py` (heapq + saat, deterministik sıralama)
-- [~] Servis süresi dağılımları: sabit + üstel bitti, normal sırada; seed'li rastgelelik
-- [~] Metrikler (kullanım, ort. kuyruk, throughput, darboğaz tespiti bitti; blocking oranı bitti; bekleme süresi sırada): kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
+- [x] Servis süresi dağılımları: sabit + üstel (normal Faz 2'de gerekirse); seed'li rastgelelik
+- [x] Metrikler: kullanım, blocking oranı, ort. kuyruk, ort. bekleme süresi (Little yasası testli), throughput, darboğaz tespiti: kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
 - [x] Birim testler: M/M/1 analitik doğrulama (`tests/test_mm1.py`)
-- [ ] Çıktı: CLI'da tablo/grafik
+- [x] Çıktı: CLI tablo + matplotlib grafik (`python -m bottleneck --means ... --plot out.png`)
 
-**Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur.
+**Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur. ✅ (sınırsız ve sınırlı tamponla)
 
 ## Faz 2 — Proaktif Tahmin ve Uyarı
 Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.

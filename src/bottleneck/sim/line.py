@@ -14,6 +14,7 @@ class StationStats:
     utilization: float  # fraction of time busy (rho, measured)
     blocked: float  # fraction of time finished but unable to pass the item on
     avg_queue: float  # time-averaged number waiting
+    avg_wait: float  # mean time an item waited in this station's buffer
     completed: int
     throughput: float  # items per time unit
 
@@ -77,6 +78,7 @@ class Line:
                     utilization=st.busy_time / elapsed,
                     blocked=st.blocked_time / elapsed,
                     avg_queue=st.queue_area / elapsed,
+                    avg_wait=st.wait_total / st.started if st.started else 0.0,
                     completed=st.completed,
                     throughput=st.completed / elapsed,
                 )
