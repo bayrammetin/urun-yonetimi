@@ -19,7 +19,7 @@ class AlertConfig:
     capacity_fraction: float = 0.9  # bounded: alarm level = fraction * capacity
     unbounded_level: int = 20  # unbounded: alarm level in items
     horizon: float = 30.0  # look-ahead window (1 time unit = 1 minute)
-    alpha: float = 0.2
+    alpha: float = 0.05
     warmup: int = 20  # readings before a station may alarm (estimates start noisy)
     # Reliability gate: a station may only alarm when both its arrival and completion rates
     # rest on at least this many events (see Estimate.*_eff). 0 disables the gate.

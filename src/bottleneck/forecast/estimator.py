@@ -34,7 +34,7 @@ class Estimate:
 
 
 class Estimator:
-    def __init__(self, alpha: float = 0.2) -> None:
+    def __init__(self, alpha: float = 0.05) -> None:
         if not 0 < alpha <= 1:
             raise ValueError(f"alpha must be in (0, 1], got {alpha}")
         self.alpha = alpha

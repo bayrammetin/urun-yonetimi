@@ -43,7 +43,7 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 ## Güncel Durum
 - **Faz:** 2 — Proaktif tahmin ve uyarı: ilk dilim kodlandı, kalite sorunu açık (ADR-012/013)
 - **Yapıldı:** Faz 1 tamam. Faz 2: Reading + Monitor, `slow_down` senaryosu, EWMA kestirimi, projeksiyon, uyarı + öneri, backtest, CLI (`--slow`, `--alerts`, `--backtest N`, `--method montecarlo`, `--min-events`). 65 test yeşil.
-- **Sıradaki:** İki deney bitti (ADR-014): model doğru, yanlış alarmın kaynağı kestirim gürültüsü; %75 "yanlış alarm" büyük oranda yakın ıskaydı (α=0.05'te saf yanlış ~%3). **Karar bekliyor:** ADR-009'daki α=0.2'yi ~0.05'e çekmek (kestirim 2-3× daha az dağınık, tepki gecikir). Onaydan sonra ön uyarı süresini yeniden ölç, sonra Faz 3.
+- **Sıradaki:** α=0.05 uygulandı (ADR-015): saf yanlış alarm %0-3, alarm sayısı ~yarıya indi; bedel kaçırma %7-22 (aşım sayıları küçük). Karar bekliyor: Faz 2'yi bu haliyle kapatıp Faz 3'e (dashboard) geçmek mi, yoksa kaçırmayı düşürmek için daha çok seed / μ̂ yanlılığı / MC'yi α=0.05'te yeniden kalibre etmek mi.
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).

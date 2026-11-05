@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi (ADR-012); güvenilirlik eşiği ve Monte Carlo denendi, düşürmedi (ADR-013); iki deney sorunu kestirim gürültüsüne bağladı, model sağlam (ADR-014).
+> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi (ADR-012); α=0.05'e çekildi (ADR-015); güvenilirlik eşiği ve Monte Carlo denendi, düşürmedi (ADR-013); iki deney sorunu kestirim gürültüsüne bağladı, model sağlam (ADR-014).
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -156,6 +156,20 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Neden:* Kestirimler çok gürültülü. Gerçeğe oran (p10 / p50 / p90): α=0.2 → λ̂ 0.08 / 0.81 / 2.13, μ̂ 0.13 / 1.12 / 3.08 (μ̂ ortalaması 1.57, sağa yanlı); α=0.05 → λ̂ 0.48 / 0.94 / 1.49, μ̂ 0.54 / 1.02 / 1.74; α=0.02 → λ̂ 0.61 / 0.94 / 1.25, μ̂ 0.68 / 1.00 / 1.41. 1 dk pencere + α=0.2 çok az olaya dayanıyor.
 - *Sonuç:* Tahmin modeli (akış + Monte Carlo) doğru; darboğaz kestirim kalitesi. ADR-013'teki Monte Carlo'nun işe yaramamasının nedeni de buydu. **Öneri:** varsayılan α'yı 0.2'den ~0.05'e çekmek (kestirim ~2-3× daha az dağınık, saf yanlış alarm ~%3), bedel: yavaşlamaya tepki gecikir (ön uyarı süresini backtest'le yeniden ölç). Bu ADR-009'daki onaylı α=0.2'yi değiştireceği için karar kullanıcıda; kod şimdilik α=0.2'de. Ek fikir: μ̂ için sağa yanlılığı azaltan daha kararlı kestirim.
 
+**ADR-015 — α 0.2'den 0.05'e çekildi; ön uyarı yeniden ölçüldü (2026-11-05, kullanıcı onayıyla).** ADR-009'daki α=0.2'nin yerine `AlertConfig.alpha` ve `Estimator.alpha` varsayılanı 0.05 oldu (`examples/alpha_comparison.py`; hat 4 5 4 3 4, varış 6, C t=500'de yavaşlıyor, 20 seed, akış yöntemi, ufuk 30 dk, eşik 20).
+
+| Senaryo | α | Aşım | Kaçırma | Ön uyarı p10/p50 (dk) | Alarm | Saf yanlış alarm | Tepki gecikmesi p50/p90 (dk) |
+|---|---|---|---|---|---|---|---|
+| C ×2 | 0.2 / 0.05 | 29 | %17 / %21 | 3/11 / 3/9 | 162 / 89 | %19 / %3 | 236/457 / 272/523 |
+| C ×3 | 0.2 / 0.05 | 27 | %11 / %22 | 6/14 / 1/20 | 124 / 69 | %25 / %3 | 154/240 / 156/284 |
+| C ×5 | 0.2 / 0.05 | 27 | %7 / %7 | 3/13 / 3/13 | 88 / 49 | %27 / %0 | 114/191 / 116/194 |
+| yavaşlama yok | 0.2 / 0.05 | 8 | %0 / %12 | 3/13 / 1/6 | 72 / 22 | %43 / %0 | n/a |
+
+- *Kazanç:* Alarm sayısı yaklaşık yarıya indi, saf yanlış alarm %19-43'ten %0-3'e düştü. Medyan ön uyarı süresi 3 senaryoda aynı veya biraz farklı (×3'te 14→20 dk, ×2'de 11→9 dk, ×5'te 13).
+- *Bedel:* Kaçırma ×2'de %17→21, ×3'te %11→22, yavaşlamasız hatta %0→12 (8 aşımdan 1'i). Aşım sayıları küçük (8-29): farklar 1-3 aşıma denk geliyor, istatistiksel olarak zayıf. p10 ön uyarı bazı durumlarda 1-3 dk: en kötü %10'luk dilimde uyarı aşımdan hemen önce geliyor.
+- *Beklenenin aksine:* Yavaşlamadan ilk alarma kadar geçen süre (tepki gecikmesi) α'dan neredeyse etkilenmedi (×3'te 154 vs 156 dk). Gecikmenin asıl nedeni kestirim değil, kuyruğun 30 dk ufkuna girecek kadar dolması gerekmesi. Ön uyarı süresi (aşımdan ne kadar önce) bu tasarımda zaten ufukla sınırlı.
+- *Açık:* Kaçırma oranı ×2/×3'te artıyor; çalıştırma süresini/seed sayısını artırıp doğrulamak gerekir. Diğer seçenek α=0.1 (kaçırma ×3: %26, saf yanlış %14: iki ucun arası değil, ek fayda görünmedi).
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
@@ -173,6 +187,6 @@ src/bottleneck/
   cli.py       # python -m bottleneck
   app.py       # Streamlit (Faz 3)
 tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
-examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py
+examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```
