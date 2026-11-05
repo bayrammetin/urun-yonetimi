@@ -16,13 +16,13 @@ import statistics
 import string
 from dataclasses import dataclass, field
 
-from bottleneck.domain.reading import Reading
-from bottleneck.forecast.alerts import Alert, AlertConfig, AlertEngine
-from bottleneck.sim.distributions import exponential
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.line import Line
-from bottleneck.sim.monitor import Monitor
-from bottleneck.sim.scenario import slow_down
+from linesim.domain.reading import Reading
+from linesim.forecast.alerts import Alert, AlertConfig, AlertEngine
+from linesim.sim.distributions import exponential
+from linesim.sim.engine import Engine
+from linesim.sim.line import Line
+from linesim.sim.monitor import Monitor
+from linesim.sim.scenario import slow_down
 
 
 @dataclass(frozen=True)

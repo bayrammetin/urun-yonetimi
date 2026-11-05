@@ -1,6 +1,6 @@
 """Time-varying scenarios: change a station's speed mid-run (fatigue, breakdown, setup)."""
 
-from bottleneck.sim.line import Line
+from linesim.sim.line import Line
 
 
 def slow_down(line: Line, station: str, at: float, factor: float) -> None:

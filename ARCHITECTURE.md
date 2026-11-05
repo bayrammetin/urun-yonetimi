@@ -77,7 +77,7 @@ Alert:    station, t_raised, eta, severity, suggestion
 | D2 | Simülasyon motoru | ✅ ADR-002 |
 | D3 | Veri kaynağı | ✅ ADR-003 (sentetik) |
 | D4 | Arayüz | ✅ ADR-004 (CLI+matplotlib → Streamlit) |
-| D5 | Gerçek zamanlı iletim | ⏳ Faz 3'te |
+| D5 | Gerçek zamanlı iletim | ✅ ADR-017 (Streamlit içinde adım adım) |
 | D6 | Kalıcılık | ✅ ADR-005 (bellek içi) |
 | D7 | Topoloji | ✅ ADR-006 (seri) |
 | D8 | Tahmin yöntemi | ✅ ADR-008..011 (2026-11-05) |
@@ -182,21 +182,25 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 
 **ADR-016 — Faz 2 kapatıldı; kaçırma oranı bilinen sınırlama olarak kabul edildi (2026-11-05, kullanıcı kararı).** Gerekçe: α=0.05 ile saf yanlış alarm %2-5, medyan ön uyarı 12-14 dk, 200 seed'le doğrulandı (ADR-015). Kalan kaçırma (%17-24) çoğunlukla ani sıçramalar. Hızlı ikinci dedektör ertelendi: dashboard gerçek kullanımda neyin gerçekten eksik olduğunu gösterecek, optimizasyon bundan sonra daha bilgili yapılır. Geri dönüş noktası: ROADMAP Faz 2 son madde.
 
+**ADR-017 — Faz 3: canlı akış Streamlit içinde adım adım; paket `linesim` olarak yeniden adlandırıldı (2026-11-05, kullanıcı onayıyla).**
+- *Canlı akış:* `LiveSession` (`live.py`) simülasyonu, izleyiciyi ve uyarı motorunu tutar; `advance(dt)` simülasyonu `dt` dk ilerletir. Dashboard `st.fragment(run_every=1)` ile her saniye çağırır. Tek süreç, WebSocket/SSE gerekmedi. Durum/renk mantığı (`station_status`) UI'dan bağımsız ve testli: kırmızı = kuyruk eşikte, sarı = son `horizon` dk içinde uyarı var, yeşil = diğer. Adım adım ilerletmenin tek seferlik koşuyla birebir aynı sonucu verdiği test edildi (determinizm). Gerçek sensör verisi sonra gerekirse tahmin kodu değişmeden eklenir (§2). Reddedilen: ayrı FastAPI+SSE (iki süreç, kurulum karmaşası).
+- *Yeniden adlandırma:* eski paket adı `bottleneck`, pandas'ın isteğe bağlı import ettiği aynı adlı kütüphaneyle çakışıyordu (`import pandas` → `ImportError: Can't determine version for bottleneck`); Streamlit grafikleri pandas kullandığından dashboard açılmıyordu. `src/linesim/`, CLI `python -m linesim`. Sahte `__version__` hack'i reddedildi.
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
-- Çalıştırma: `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m bottleneck --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png`
+- Çalıştırma: `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m linesim --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png`
 - Matplotlib şu an yalnızca dev grubunda; README aşamasında isteğe bağlı `plot` ekstrası yapılabilir.
 
 ## 9. Klasör Yapısı (güncel)
 ```
-src/bottleneck/
+src/linesim/
   domain/      # Item, Buffer, Reading
   sim/         # engine, distributions, station, line, monitor, scenario
   forecast/    # estimator, projection, montecarlo, alerts (simülatörü import etmez)
   backtest.py  # senaryo + ground truth + kaçırma/yanlış alarm/ön uyarı ölçümü
   report.py    # tablo + grafik
-  cli.py       # python -m bottleneck
+  cli.py       # python -m linesim
   app.py       # Streamlit (Faz 3)
 tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
 examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py

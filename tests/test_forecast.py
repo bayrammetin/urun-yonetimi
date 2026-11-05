@@ -1,9 +1,9 @@
 import pytest
 
-from bottleneck.domain.reading import Reading
-from bottleneck.forecast.alerts import Alert, AlertConfig, AlertEngine
-from bottleneck.forecast.estimator import Estimator
-from bottleneck.forecast.projection import time_to_threshold
+from linesim.domain.reading import Reading
+from linesim.forecast.alerts import Alert, AlertConfig, AlertEngine
+from linesim.forecast.estimator import Estimator
+from linesim.forecast.projection import time_to_threshold
 
 
 def reading(

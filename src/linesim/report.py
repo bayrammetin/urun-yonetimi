@@ -1,6 +1,6 @@
 """Text and chart output for simulation results (no simulation logic here)."""
 
-from bottleneck.sim.line import StationStats, find_bottleneck
+from linesim.sim.line import StationStats, find_bottleneck
 
 
 def format_table(stats: list[StationStats]) -> str:

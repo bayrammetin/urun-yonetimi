@@ -1,8 +1,8 @@
 import random
 
-from bottleneck.domain.reading import Reading
-from bottleneck.forecast.alerts import AlertConfig, AlertEngine
-from bottleneck.forecast.montecarlo import overflow_probability
+from linesim.domain.reading import Reading
+from linesim.forecast.alerts import AlertConfig, AlertEngine
+from linesim.forecast.montecarlo import overflow_probability
 
 
 def prob(waiting: int, lam: float, mu: float, **kw: object) -> float:

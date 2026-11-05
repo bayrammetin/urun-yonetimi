@@ -3,11 +3,11 @@ import random
 import pytest
 from test_mm1 import run_mm1
 
-from bottleneck.cli import main
-from bottleneck.report import format_table, save_chart
-from bottleneck.sim.distributions import exponential
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.line import Line, StationStats
+from linesim.cli import main
+from linesim.report import format_table, save_chart
+from linesim.sim.distributions import exponential
+from linesim.sim.engine import Engine
+from linesim.sim.line import Line, StationStats
 
 
 def small_line_stats() -> list[StationStats]:

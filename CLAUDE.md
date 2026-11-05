@@ -47,5 +47,5 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).
-- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m bottleneck --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png` · `... --means 4 5 4 3 4 --arrival 6 --until 2000 --slow C 500 3 --backtest 20`
+- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m linesim --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png` · `... --means 4 5 4 3 4 --arrival 6 --until 2000 --slow C 500 3 --backtest 20`
 - **Klasör:** `C:\Users\furka\Desktop\urun-yonetimi` (ASCII yol şart, bkz. ARCHITECTURE.md kurulum notları).

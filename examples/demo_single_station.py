@@ -5,10 +5,10 @@ Run: python -m uv run python examples/demo_single_station.py
 
 import random
 
-from bottleneck.domain.buffer import Item
-from bottleneck.sim.distributions import exponential
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.station import Station
+from linesim.domain.buffer import Item
+from linesim.sim.distributions import exponential
+from linesim.sim.engine import Engine
+from linesim.sim.station import Station
 
 rng = random.Random(42)
 engine = Engine()

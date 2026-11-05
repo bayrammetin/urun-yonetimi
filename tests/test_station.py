@@ -1,7 +1,7 @@
-from bottleneck.domain.buffer import Buffer, Item
-from bottleneck.sim.distributions import constant
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.station import Station
+from linesim.domain.buffer import Buffer, Item
+from linesim.sim.distributions import constant
+from linesim.sim.engine import Engine
+from linesim.sim.station import Station
 
 
 def test_idle_station_serves_immediately() -> None:

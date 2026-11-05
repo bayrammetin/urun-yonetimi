@@ -11,8 +11,8 @@ Run: python -m uv run python examples/seed_study.py [N_SEEDS]
 import random
 import sys
 
-from bottleneck.backtest import BacktestResult, Scenario, evaluate, run_scenario
-from bottleneck.forecast.alerts import AlertConfig
+from linesim.backtest import BacktestResult, Scenario, evaluate, run_scenario
+from linesim.forecast.alerts import AlertConfig
 
 MEANS = [4, 5, 4, 3, 4]
 ALPHAS = (0.2, 0.05)

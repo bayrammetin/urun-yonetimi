@@ -6,8 +6,8 @@ snapshots. That way the simulator needs no per-window bookkeeping of its own.
 
 from collections.abc import Callable
 
-from bottleneck.domain.reading import Reading
-from bottleneck.sim.line import Line
+from linesim.domain.reading import Reading
+from linesim.sim.line import Line
 
 
 class Monitor:

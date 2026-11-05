@@ -11,10 +11,10 @@ Run: python -m uv run python examples/calibration.py
 
 import random
 
-from bottleneck.backtest import Scenario, run_scenario
-from bottleneck.forecast.alerts import AlertConfig
-from bottleneck.forecast.estimator import Estimator
-from bottleneck.forecast.montecarlo import overflow_probability
+from linesim.backtest import Scenario, run_scenario
+from linesim.forecast.alerts import AlertConfig
+from linesim.forecast.estimator import Estimator
+from linesim.forecast.montecarlo import overflow_probability
 
 BINS = [0.0, 0.05, 0.2, 0.4, 0.6, 0.8, 0.95, 1.0001]
 SCENARIO = Scenario([4, 5, 4, 3, 4], 6, until=2000, slow=("C", 500, 3.0))

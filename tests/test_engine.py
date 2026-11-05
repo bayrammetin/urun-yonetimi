@@ -1,6 +1,6 @@
 import pytest
 
-from bottleneck.sim.engine import Engine
+from linesim.sim.engine import Engine
 
 
 def test_events_run_in_time_order_not_schedule_order() -> None:

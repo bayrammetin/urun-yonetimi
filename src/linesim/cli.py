@@ -4,17 +4,17 @@ import argparse
 import random
 import string
 
-from bottleneck.backtest import Scenario, backtest, format_backtest, run_scenario
-from bottleneck.forecast.alerts import AlertConfig
-from bottleneck.report import format_table, save_chart
-from bottleneck.sim.distributions import exponential
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.line import Line
-from bottleneck.sim.scenario import slow_down
+from linesim.backtest import Scenario, backtest, format_backtest, run_scenario
+from linesim.forecast.alerts import AlertConfig
+from linesim.report import format_table, save_chart
+from linesim.sim.distributions import exponential
+from linesim.sim.engine import Engine
+from linesim.sim.line import Line
+from linesim.sim.scenario import slow_down
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="bottleneck", description="Serial line bottleneck simulator")
+    p = argparse.ArgumentParser(prog="linesim", description="Serial line bottleneck simulator")
     p.add_argument("--means", type=float, nargs="+", required=True,
                    help="mean service time of each station, in line order")
     p.add_argument("--arrival", type=float, required=True, help="mean time between arrivals")

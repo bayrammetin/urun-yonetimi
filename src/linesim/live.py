@@ -1,0 +1,89 @@
+"""A simulation that can be advanced in small steps, for a live dashboard (ADR-017).
+
+The dashboard calls `advance(dt)` on every refresh; everything else (state, history,
+alerts, colors) lives here so it can be tested without any UI.
+"""
+
+import random
+import string
+from dataclasses import dataclass, field
+from typing import Literal
+
+from linesim.backtest import Scenario
+from linesim.domain.reading import Reading
+from linesim.forecast.alerts import Alert, AlertConfig, AlertEngine
+from linesim.sim.distributions import exponential
+from linesim.sim.engine import Engine
+from linesim.sim.line import Line
+from linesim.sim.monitor import Monitor
+from linesim.sim.scenario import slow_down
+
+Status = Literal["green", "yellow", "red"]
+
+
+def station_status(
+    queue_len: int, threshold: float, alert: Alert | None, now: float, horizon: float
+) -> Status:
+    """red: queue already at the alarm level. yellow: an alert is still fresh (raised within
+    one horizon). green: otherwise. A red station never needs a forecast; it is already there."""
+    if queue_len >= threshold:
+        return "red"
+    if alert is not None and now - alert.t_raised <= horizon:
+        return "yellow"
+    return "green"
+
+
+@dataclass
+class LiveSession:
+    scenario: Scenario
+    config: AlertConfig
+    seed: int = 42
+    readings: list[Reading] = field(default_factory=list)
+    alerts: list[Alert] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        sc = self.scenario
+        rng = random.Random(self.seed)
+        names = string.ascii_uppercase
+        stations = [(n, exponential(m, rng)) for n, m in zip(names, sc.means, strict=False)]
+        self.line = Line(Engine(), exponential(sc.arrival, rng), stations, sc.buffer)
+        if sc.slow is not None:
+            slow_down(self.line, *sc.slow)
+        self._alert_engine = AlertEngine(self.config)
+        Monitor(self.line, sc.interval, self._on_reading).start()
+        self.line.start()
+
+    def _on_reading(self, r: Reading) -> None:
+        self.readings.append(r)
+        alert = self._alert_engine.feed(r)
+        if alert is not None:
+            self.alerts.append(alert)
+
+    @property
+    def now(self) -> float:
+        return self.line.engine.now
+
+    @property
+    def names(self) -> list[str]:
+        return [st.name for st in self.line.stations]
+
+    def advance(self, dt: float) -> None:
+        """Run the simulation `dt` minutes further."""
+        if dt <= 0:
+            raise ValueError(f"dt must be > 0, got {dt}")
+        self.line.engine.run(until=self.now + dt)
+
+    def latest_alert(self, station: str) -> Alert | None:
+        return next((a for a in reversed(self.alerts) if a.station == station), None)
+
+    def status(self, station: str) -> Status:
+        last = next((r for r in reversed(self.readings) if r.station == station), None)
+        if last is None:
+            return "green"
+        return station_status(
+            last.queue_len, self.config.threshold, self.latest_alert(station),
+            self.now, self.config.horizon,
+        )
+
+    def queue_history(self, station: str) -> list[tuple[float, int]]:
+        return [(r.t, r.queue_len) for r in self.readings if r.station == station]

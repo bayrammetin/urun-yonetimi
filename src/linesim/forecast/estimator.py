@@ -16,7 +16,7 @@ EWMA:  x_hat <- alpha * x + (1 - alpha) * x_hat. Small alpha = smooth but slow t
 
 from dataclasses import dataclass
 
-from bottleneck.domain.reading import Reading
+from linesim.domain.reading import Reading
 
 
 @dataclass(frozen=True)

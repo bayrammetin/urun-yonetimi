@@ -1,6 +1,6 @@
-import bottleneck
+import linesim
 
 
 def test_package_imports() -> None:
-    assert bottleneck is not None
+    assert linesim is not None
 

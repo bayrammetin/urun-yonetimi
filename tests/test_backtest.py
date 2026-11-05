@@ -1,6 +1,6 @@
 import pytest
 
-from bottleneck.backtest import (
+from linesim.backtest import (
     RunResult,
     Scenario,
     backtest,
@@ -8,9 +8,9 @@ from bottleneck.backtest import (
     find_crossings,
     run_scenario,
 )
-from bottleneck.domain.reading import Reading
-from bottleneck.forecast.alerts import Alert, AlertConfig
-from bottleneck.forecast.estimator import Estimate
+from linesim.domain.reading import Reading
+from linesim.forecast.alerts import Alert, AlertConfig
+from linesim.forecast.estimator import Estimate
 
 
 def r(t: float, q: int, station: str = "C") -> Reading:

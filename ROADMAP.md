@@ -14,7 +14,7 @@ Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simüla
 - [x] Servis süresi dağılımları: sabit + üstel (normal Faz 2'de gerekirse); seed'li rastgelelik
 - [x] Metrikler: kullanım, blocking oranı, ort. kuyruk, ort. bekleme süresi (Little yasası testli), throughput, darboğaz tespiti: kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
 - [x] Birim testler: M/M/1 analitik doğrulama (`tests/test_mm1.py`)
-- [x] Çıktı: CLI tablo + matplotlib grafik (`python -m bottleneck --means ... --plot out.png`)
+- [x] Çıktı: CLI tablo + matplotlib grafik (`python -m linesim --means ... --plot out.png`)
 
 **Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur. ✅ (sınırsız ve sınırlı tamponla)
 

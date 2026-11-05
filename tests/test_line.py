@@ -2,9 +2,9 @@ import random
 
 import pytest
 
-from bottleneck.sim.distributions import constant, exponential
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.line import Line, find_bottleneck
+from linesim.sim.distributions import constant, exponential
+from linesim.sim.engine import Engine
+from linesim.sim.line import Line, find_bottleneck
 
 
 def make_line(means: list[float], arrival_mean: float, seed: int = 1) -> Line:

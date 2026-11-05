@@ -10,9 +10,9 @@ import statistics
 
 from calibration import SCENARIO, true_rates
 
-from bottleneck.backtest import run_scenario
-from bottleneck.forecast.alerts import AlertConfig
-from bottleneck.forecast.estimator import Estimator
+from linesim.backtest import run_scenario
+from linesim.forecast.alerts import AlertConfig
+from linesim.forecast.estimator import Estimator
 
 
 def spread(x: list[float]) -> list[float]:

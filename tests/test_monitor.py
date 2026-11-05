@@ -1,11 +1,11 @@
 import pytest
 
-from bottleneck.domain.reading import Reading
-from bottleneck.sim.distributions import constant
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.line import Line
-from bottleneck.sim.monitor import Monitor
-from bottleneck.sim.scenario import slow_down
+from linesim.domain.reading import Reading
+from linesim.sim.distributions import constant
+from linesim.sim.engine import Engine
+from linesim.sim.line import Line
+from linesim.sim.monitor import Monitor
+from linesim.sim.scenario import slow_down
 
 
 def collect(line: Line, interval: float, until: float) -> list[Reading]:

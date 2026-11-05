@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 
-from bottleneck.domain.buffer import Buffer, Item
-from bottleneck.sim.distributions import Sampler
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.station import Station
+from linesim.domain.buffer import Buffer, Item
+from linesim.sim.distributions import Sampler
+from linesim.sim.engine import Engine
+from linesim.sim.station import Station
 
 
 @dataclass(frozen=True)
@@ -61,9 +61,13 @@ class Line:
             self.rejected += 1
         self.engine.schedule(self.arrival_time(), self._arrival)
 
+    def start(self) -> None:
+        """Schedule the first arrival. Call once, then advance with `engine.run(until=...)`."""
+        self.engine.schedule(self.arrival_time(), self._arrival)
+
     def run(self, until: float) -> list[StationStats]:
         """Simulate from t=0 to `until` and return per-station statistics."""
-        self.engine.schedule(self.arrival_time(), self._arrival)
+        self.start()
         self.engine.run(until=until)
         return self.stats()
 

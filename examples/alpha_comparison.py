@@ -9,8 +9,8 @@ Run: python -m uv run python examples/alpha_comparison.py
 
 import statistics
 
-from bottleneck.backtest import Scenario, backtest, run_scenario
-from bottleneck.forecast.alerts import AlertConfig
+from linesim.backtest import Scenario, backtest, run_scenario
+from linesim.forecast.alerts import AlertConfig
 
 SEEDS = range(20)
 SLOW_AT = 500.0

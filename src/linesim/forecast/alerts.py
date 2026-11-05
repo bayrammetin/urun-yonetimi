@@ -7,10 +7,10 @@ import random
 from dataclasses import dataclass
 from typing import Literal
 
-from bottleneck.domain.reading import Reading
-from bottleneck.forecast.estimator import Estimate, Estimator
-from bottleneck.forecast.montecarlo import overflow_probability
-from bottleneck.forecast.projection import time_to_threshold
+from linesim.domain.reading import Reading
+from linesim.forecast.estimator import Estimate, Estimator
+from linesim.forecast.montecarlo import overflow_probability
+from linesim.forecast.projection import time_to_threshold
 
 
 @dataclass(frozen=True)

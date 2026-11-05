@@ -10,10 +10,10 @@ import random
 
 import pytest
 
-from bottleneck.domain.buffer import Item
-from bottleneck.sim.distributions import exponential
-from bottleneck.sim.engine import Engine
-from bottleneck.sim.station import Station
+from linesim.domain.buffer import Item
+from linesim.sim.distributions import exponential
+from linesim.sim.engine import Engine
+from linesim.sim.station import Station
 
 
 def run_mm1(lam: float, mu: float, n_items: int, seed: int) -> tuple[Station, float, float]:

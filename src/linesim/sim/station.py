@@ -7,9 +7,9 @@ start new work until the downstream station frees a slot and calls `_unblock`.
 
 from collections.abc import Callable
 
-from bottleneck.domain.buffer import Buffer, Item
-from bottleneck.sim.distributions import Sampler
-from bottleneck.sim.engine import Engine
+from linesim.domain.buffer import Buffer, Item
+from linesim.sim.distributions import Sampler
+from linesim.sim.engine import Engine
 
 
 class Station:
