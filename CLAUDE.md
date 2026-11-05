@@ -41,9 +41,9 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 0 — Planlama
+- **Faz:** 1 — Simülasyon çekirdeği (olay motoru bitti)
 - **Yapıldı:** Hafıza dosyaları; öğrenme projesi, seri hat kararları; stack önerisi yazıldı (ARCHITECTURE.md §7).
-- **Sıradaki:** İlk commit + push (kullanıcı onayıyla) → Faz 1: olay motoru.
+- **Sıradaki:** Veri modeli (Station, Buffer, Line) → tek istasyon M/M/1 doğrulaması → seri hat. Push henüz yapılmadı (onay bekliyor). Grafik arayüz: Streamlit, Faz 3.
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (origin eklendi, henüz push yok).

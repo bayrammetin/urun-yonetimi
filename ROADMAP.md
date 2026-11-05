@@ -10,7 +10,7 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 ## Faz 1 — Simülasyon Çekirdeği (MVP'nin kalbi)
 Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simülasyonu.
 - [ ] Veri modeli: Station, Buffer, Line
-- [ ] Ayrık olay (discrete-event) veya zaman adımlı motor
+- [x] Ayrık olay (discrete-event) motoru: `sim/engine.py` (heapq + saat, deterministik sıralama)
 - [ ] Servis süresi dağılımları (sabit, normal, üstel), seed'li rastgelelik
 - [ ] Metrikler: kuyruk uzunluğu, kullanım oranı, throughput, bekleme süresi
 - [ ] Birim testler (bilinen analitik sonuçlarla doğrulama, örn. M/M/1)
