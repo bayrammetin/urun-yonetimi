@@ -168,7 +168,17 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Kazanç:* Alarm sayısı yaklaşık yarıya indi, saf yanlış alarm %19-43'ten %0-3'e düştü. Medyan ön uyarı süresi 3 senaryoda aynı veya biraz farklı (×3'te 14→20 dk, ×2'de 11→9 dk, ×5'te 13).
 - *Bedel:* Kaçırma ×2'de %17→21, ×3'te %11→22, yavaşlamasız hatta %0→12 (8 aşımdan 1'i). Aşım sayıları küçük (8-29): farklar 1-3 aşıma denk geliyor, istatistiksel olarak zayıf. p10 ön uyarı bazı durumlarda 1-3 dk: en kötü %10'luk dilimde uyarı aşımdan hemen önce geliyor.
 - *Beklenenin aksine:* Yavaşlamadan ilk alarma kadar geçen süre (tepki gecikmesi) α'dan neredeyse etkilenmedi (×3'te 154 vs 156 dk). Gecikmenin asıl nedeni kestirim değil, kuyruğun 30 dk ufkuna girecek kadar dolması gerekmesi. Ön uyarı süresi (aşımdan ne kadar önce) bu tasarımda zaten ufukla sınırlı.
-- *Açık:* Kaçırma oranı ×2/×3'te artıyor; çalıştırma süresini/seed sayısını artırıp doğrulamak gerekir. Diğer seçenek α=0.1 (kaçırma ×3: %26, saf yanlış %14: iki ucun arası değil, ek fayda görünmedi).
+- *200 seed ile doğrulama* (`examples/seed_study.py`; aynı seed'ler iki α için eşleştirilmiş, seed bazlı bootstrap, %95 GA; fark = α0.05 − α0.2). `*` = GA sıfırı dışlıyor:
+
+| Senaryo | Kaçırma | Saf yanlış alarm | Alarm/koşu | Medyan ön uyarı |
+|---|---|---|---|---|
+| C ×2 (260 aşım) | %11.2 → %18.5 (+7.3, [3.2, 11.5]) * | %16.1 → %2.4 (−13.7) * | 7.6 → 4.6 * | 13 → 12 dk (fark anlamsız) |
+| C ×3 (250) | %13.2 → %23.6 (+10.4, [5.4, 15.5]) * | %20.8 → %2.6 (−18.2) * | 5.6 → 3.3 * | 13 → 13 dk |
+| C ×5 (246) | %9.8 → %17.1 (+7.3, [3.7, 11.1]) * | %21.5 → %2.5 (−19.0) * | 5.1 → 2.8 * | 14 → 14 dk |
+| yavaşlama yok (47) | %6.4 → %10.6 (+4.3, [0.0, 10.3]) | %43.7 → %4.5 (−39.2) * | 3.2 → 1.1 * | 15 → 8 dk (−7) * |
+
+- *Değerlendirme:* 20 seed'lik ilk ölçüm yönü doğru gösterdi ama kaçırma artışı orada gürültüden ayırt edilemiyordu; 200 seed'de **kaçırma artışı gerçek** (+7…+10 puan), **yanlış alarm düşüşü de gerçek** (−14…−39 puan), alarm sayısı ~%40-65 azaldı. Yavaşlamalı senaryolarda medyan ön uyarı süresi değişmedi (12-14 dk). Kontrol hattında (yavaşlama yok) ön uyarı 15→8 dk kısaldı (az örnek: 47 aşım). Net: α=0.05 daha sessiz ve güvenilir, ama her 5-6 aşımdan ~1'ini ön uyarısız kaçırıyor (%17-24, önceden %10-13).
+- *Geriye kalan:* Kaçırılan aşımların bir kısmı ani sıçramalardır; yavaş kestirimle yakalanamıyor. Olası iyileştirme: ikinci, hızlı bir dedektör (yüksek α) veya kuyruk eğiminin doğrudan izlenmesi. Aynı backtest'te `--backtest 50` başlığı hâlâ "%62 yanlış alarm" gösteriyor; bunun ~%60'ı yakın ıska, saf yanlış alarm yalnızca %2 (başlık bu ayrımı belirtiyor).
 
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
@@ -187,6 +197,6 @@ src/bottleneck/
   cli.py       # python -m bottleneck
   app.py       # Streamlit (Faz 3)
 tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
-examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py
+examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```

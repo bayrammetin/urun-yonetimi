@@ -29,7 +29,8 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Güvenilirlik eşiği (`min_events`) ve Monte Carlo taşma olasılığı kodlandı; yanlış alarmı düşürmedi (ADR-013)
 - [x] Yanlış alarmın kaynağını bul: oracle MC kalibrasyonu + yakın ıska sınıfı → kaynak kestirim gürültüsü (ADR-014)
 - [x] α=0.05'e çekildi, ön uyarı yeniden ölçüldü (ADR-015): saf yanlış alarm %0-3, kaçırma %7-22
-- [ ] Kaçırmayı düşür / doğrula: daha çok seed, μ̂ yanlılığı, α=0.05 ile Monte Carlo kalibrasyonunu tekrarla
+- [x] 200 seed ile doğrulandı (ADR-015): kaçırma artışı (+7…+10 puan) ve yanlış alarm düşüşü (−14…−39 puan) gerçek
+- [ ] (Opsiyonel) Kaçırmayı düşür: hızlı ikinci dedektör, μ̂ yanlılığı, MC kalibrasyonunu α=0.05'te tekrarla
 
 **Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ⚠ Kısmen: ön uyarı ve ölçüm var (kaçırma %11, medyan 14.5 dk), ama yanlış alarm %75; eşik ve Monte Carlo da düşürmedi (ADR-012, ADR-013).
 
