@@ -18,7 +18,7 @@ Amaç: arayüz olmadan, komut satırında çalışan seri üretim hattı simüla
 
 **Çıkış kriteri:** 4-5 istasyonlu hat simüle edilir, darboğaz doğru istasyon olarak bulunur. ✅ (sınırsız ve sınırlı tamponla)
 
-## Faz 2 — Proaktif Tahmin ve Uyarı (ilk dilim kodlandı, kalite iyileştirmesi açık; bkz. ADR-012)
+## Faz 2 — Proaktif Tahmin ve Uyarı ✅ KAPANDI (2026-11-05, ADR-016)
 Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] `Reading` + `Monitor`: simülasyondan periyodik ölçüm akışı (ADR-008)
 - [x] Zamanla değişen hız senaryosu (T anında istasyon yavaşlar), backtest için
@@ -30,9 +30,9 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Yanlış alarmın kaynağını bul: oracle MC kalibrasyonu + yakın ıska sınıfı → kaynak kestirim gürültüsü (ADR-014)
 - [x] α=0.05'e çekildi, ön uyarı yeniden ölçüldü (ADR-015): saf yanlış alarm %0-3, kaçırma %7-22
 - [x] 200 seed ile doğrulandı (ADR-015): kaçırma artışı (+7…+10 puan) ve yanlış alarm düşüşü (−14…−39 puan) gerçek
-- [ ] (Opsiyonel) Kaçırmayı düşür: hızlı ikinci dedektör, μ̂ yanlılığı, MC kalibrasyonunu α=0.05'te tekrarla
+- [ ] (Ertelendi, Faz 3 sonrası) Kaçırmayı düşür: hızlı ikinci dedektör, μ̂ yanlılığı, MC kalibrasyonunu α=0.05'te tekrarla
 
-**Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ⚠ Kısmen: ön uyarı ve ölçüm var (kaçırma %11, medyan 14.5 dk), ama yanlış alarm %75; eşik ve Monte Carlo da düşürmedi (ADR-012, ADR-013).
+**Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ✅ Medyan ön uyarı 12-14 dk, saf yanlış alarm %2-5, kaçırma %17-24 (200 seed, ADR-015). Bilinen sınırlama: ani sıçramalar yavaş kestirimle kaçabiliyor (ADR-016).
 
 ## Faz 3 — Canlı Veri Akışı ve Dashboard
 - [ ] Veri girişi arayüzü (sentetik üretici + olası MQTT/HTTP/CSV)

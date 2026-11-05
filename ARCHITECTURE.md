@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi (ADR-012); α=0.05'e çekildi (ADR-015); güvenilirlik eşiği ve Monte Carlo denendi, düşürmedi (ADR-013); iki deney sorunu kestirim gürültüsüne bağladı, model sağlam (ADR-014).
+> Durum: **Faz 1 ve Faz 2 tamam** (Faz 2: ADR-016). Tahmin hattı: Reading → EWMA kestirim → projeksiyon → uyarı/öneri, backtest'le ölçüldü (ADR-012..015). **Faz 3 (dashboard) başlıyor.**
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -179,6 +179,8 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 
 - *Değerlendirme:* 20 seed'lik ilk ölçüm yönü doğru gösterdi ama kaçırma artışı orada gürültüden ayırt edilemiyordu; 200 seed'de **kaçırma artışı gerçek** (+7…+10 puan), **yanlış alarm düşüşü de gerçek** (−14…−39 puan), alarm sayısı ~%40-65 azaldı. Yavaşlamalı senaryolarda medyan ön uyarı süresi değişmedi (12-14 dk). Kontrol hattında (yavaşlama yok) ön uyarı 15→8 dk kısaldı (az örnek: 47 aşım). Net: α=0.05 daha sessiz ve güvenilir, ama her 5-6 aşımdan ~1'ini ön uyarısız kaçırıyor (%17-24, önceden %10-13).
 - *Geriye kalan:* Kaçırılan aşımların bir kısmı ani sıçramalardır; yavaş kestirimle yakalanamıyor. Olası iyileştirme: ikinci, hızlı bir dedektör (yüksek α) veya kuyruk eğiminin doğrudan izlenmesi. Aynı backtest'te `--backtest 50` başlığı hâlâ "%62 yanlış alarm" gösteriyor; bunun ~%60'ı yakın ıska, saf yanlış alarm yalnızca %2 (başlık bu ayrımı belirtiyor).
+
+**ADR-016 — Faz 2 kapatıldı; kaçırma oranı bilinen sınırlama olarak kabul edildi (2026-11-05, kullanıcı kararı).** Gerekçe: α=0.05 ile saf yanlış alarm %2-5, medyan ön uyarı 12-14 dk, 200 seed'le doğrulandı (ADR-015). Kalan kaçırma (%17-24) çoğunlukla ani sıçramalar. Hızlı ikinci dedektör ertelendi: dashboard gerçek kullanımda neyin gerçekten eksik olduğunu gösterecek, optimizasyon bundan sonra daha bilgili yapılır. Geri dönüş noktası: ROADMAP Faz 2 son madde.
 
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
