@@ -28,6 +28,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="monitor the run and print proactive congestion alerts")
     p.add_argument("--backtest", type=int, metavar="N",
                    help="score the alerts over N seeded runs (misses, false alarms, lead time)")
+    p.add_argument("--method", choices=["fluid", "montecarlo"], default="fluid",
+                   help="alert method: trend line (fast) or Monte Carlo probability (slow)")
+    p.add_argument("--min-events", type=float, default=0.0,
+                   help="reliability gate: events the rate estimates must rest on")
     p.add_argument("--horizon", type=float, default=30.0, help="alert look-ahead (minutes)")
     return p
 
@@ -43,7 +47,10 @@ def main(argv: list[str] | None = None) -> None:
     slow = _parse_slow(args.slow)
 
     if args.alerts or args.backtest:
-        config = AlertConfig(buffer_capacity=args.buffer, horizon=args.horizon)
+        config = AlertConfig(
+            buffer_capacity=args.buffer, horizon=args.horizon,
+            method=args.method, min_events=args.min_events,
+        )
         scenario = Scenario(args.means, args.arrival, args.until, args.buffer, slow)
         if args.backtest:
             print(format_backtest(backtest(scenario, config, range(args.backtest)), args.horizon))

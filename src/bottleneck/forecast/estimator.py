@@ -27,6 +27,10 @@ class Estimate:
     mu_hat: float | None  # None until the station has been busy at all
     queue_len: int
     n_readings: int
+    # Evidence behind the rates: roughly how many events fall inside the EWMA memory
+    # (smoothed per-window count / alpha). Few events = a noisy, untrustworthy estimate.
+    arrivals_eff: float = 0.0
+    completions_eff: float = 0.0
 
 
 class Estimator:
@@ -57,4 +61,6 @@ class Estimator:
             mu_hat=mu,
             queue_len=r.queue_len,
             n_readings=self._n[r.station],
+            arrivals_eff=lam * r.window / self.alpha,
+            completions_eff=done / self.alpha,
         )

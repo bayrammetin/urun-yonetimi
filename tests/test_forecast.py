@@ -128,8 +128,23 @@ def test_bounded_buffer_threshold_is_fraction_of_capacity() -> None:
 
 
 def test_suggestion_numbers() -> None:
-    # lambda 1, mu 0.25: speed up by 300%, slow the input by 75%.
+    # lambda 1, mu 0.5: speed up by 100%, slow the input by 50%.
+    engine = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0))
+    a = engine.feed(reading(1, 15, arrivals=1, completions=1, busy=2.0))
+    assert a is not None
+    assert "100%" in a.suggestion and "50%" in a.suggestion
+
+
+def test_suggestion_caps_absurd_percentages() -> None:
+    # lambda 1, mu 0.25 would say +300%: shown as a cap, not a number from a noisy estimate.
     engine = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0))
     a = engine.feed(reading(1, 15, arrivals=1, completions=1, busy=4.0))
-    assert a is not None
-    assert "300%" in a.suggestion and "75%" in a.suggestion
+    assert a is not None and ">200%" in a.suggestion
+
+
+def test_reliability_gate_blocks_alerts_with_too_little_evidence() -> None:
+    danger = reading(1, 19, 3, 1, 1.0)
+    open_gate = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0, min_events=0))
+    closed_gate = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0, min_events=50))
+    assert open_gate.feed(danger) is not None
+    assert closed_gate.feed(danger) is None

@@ -26,9 +26,10 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] İleri projeksiyon: eşiğe kalan süre `(θ−Q)/(λ̂−μ̂)` (ADR-010)
 - [x] Uyarı kuralları + öneri motoru (hız artır % / girişi yavaşlat %)
 - [x] Backtest: ön uyarı süresi, kaçırma ve yanlış alarm oranı (ADR-011)
-- [ ] Yanlış alarmı azalt: Monte Carlo ile taşma olasılığı (backtest bunun gerektiğini gösterdi, ADR-012) veya daha iyi kestirim (daha uzun pencere, düşük α)
+- [x] Güvenilirlik eşiği (`min_events`) ve Monte Carlo taşma olasılığı kodlandı; yanlış alarmı düşürmedi (ADR-013)
+- [ ] Yanlış alarmın kaynağını bul: oracle (gerçek λ, μ) ile MC kalibrasyonu, "yakın ıska" sınıfı, kestirim kalitesi
 
-**Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ⚠ Kısmen: ön uyarı ve ölçüm var (kaçırma %11, medyan 14.5 dk), ama yanlış alarm %75 (ADR-012).
+**Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ⚠ Kısmen: ön uyarı ve ölçüm var (kaçırma %11, medyan 14.5 dk), ama yanlış alarm %75; eşik ve Monte Carlo da düşürmedi (ADR-012, ADR-013).
 
 ## Faz 3 — Canlı Veri Akışı ve Dashboard
 - [ ] Veri girişi arayüzü (sentetik üretici + olası MQTT/HTTP/CSV)

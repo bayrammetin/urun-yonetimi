@@ -41,9 +41,9 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 - **Horizon:** Tahminin bakacağı ileri zaman penceresi (örn. 30 dk).
 
 ## Güncel Durum
-- **Faz:** 2 — Proaktif tahmin ve uyarı: ilk dilim kodlandı, kalite sorunu açık (ADR-012 onay bekliyor)
-- **Yapıldı:** Faz 1 tamam. Faz 2: Reading + Monitor, `slow_down` senaryosu, EWMA kestirimi, projeksiyon, uyarı + öneri, backtest, CLI (`--slow`, `--alerts`, `--backtest N`). 54 test yeşil.
-- **Sıradaki:** Backtest: kaçırma %11, medyan ön uyarı 14.5 dk, ama **yanlış alarm %75**. Kullanıcı karar verecek: Monte Carlo mu, daha iyi kestirim mi, güvenilirlik eşiği mi (ADR-012). Faz 3'e geçmeden önce çıkış kriteri bu.
+- **Faz:** 2 — Proaktif tahmin ve uyarı: ilk dilim kodlandı, kalite sorunu açık (ADR-012/013)
+- **Yapıldı:** Faz 1 tamam. Faz 2: Reading + Monitor, `slow_down` senaryosu, EWMA kestirimi, projeksiyon, uyarı + öneri, backtest, CLI (`--slow`, `--alerts`, `--backtest N`, `--method montecarlo`, `--min-events`). 65 test yeşil.
+- **Sıradaki:** Güvenilirlik eşiği ve Monte Carlo denendi, yanlış alarmı (%66-90) düşürmedi; MC ~60× yavaş, varsayılan akış tahmini (ADR-013). Önerilen: oracle λ,μ ile MC kalibrasyonu ve yanlış alarm tanımını gözden geçirme; sonra kullanıcı karar verir. Faz 3'e geçmeden önce çıkış kriteri bu.
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).

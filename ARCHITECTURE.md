@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi: ADR-012 (onay bekliyor).
+> Durum: **Faz 1 tamam.** Faz 2 ilk dilimi kodlandı (Reading, Monitor, senaryo, kestirim, projeksiyon, uyarı, backtest). Backtest yanlış alarmın yüksek olduğunu gösterdi (ADR-012); güvenilirlik eşiği ve Monte Carlo denendi, düşürmedi (ADR-013).
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -131,7 +131,24 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Uygulanan sapmalar:* (1) ADR-009'daki μ̂, pencere başına `tamamlanan/busy` oranının EWMA'sı olarak yazılmıştı; 1 dk pencerede 0 veya 1 tamamlanma olduğundan oran 0 ile çok büyük değerler arasında zıpladı (sıfıra bölme hatası + %94 yanlış alarm). Şimdi pay ve payda ayrı EWMA'lanıp sonradan bölünüyor. (2) `confirm=5`: koşul üst üste 5 okuma sürmeden alarm yok (debounce). (3) Aynı istasyon için tekrar alarm, 5 sakin okumadan sonra (`rearm`).
 - *Ölçüm* (hat 4 5 4 3 4, varış 6, C istasyonu t=500'de 3× yavaşlıyor, 20 seed, α=0.2, horizon 30, eşik 20 ürün): 27 aşım, ön uyarı 24, **kaçırma %11, medyan ön uyarı 14.5 dk, yanlış alarm %75** (124 alarm). Debounce ve düşük α yanlış alarmı düşürüyor ama kaçırmayı artırıyor (α=0.05, confirm=10: yanlış alarm %58, kaçırma %37). Ödünleşim var, ayar tek başına çözmüyor.
 - *Neden:* λ̂ ve μ̂ yalnızca ~5-10 dakikalık veriden kestiriliyor ve o aralıkta 1-2 olay var. Kestirimler arada absürt değerlere gidiyor (örn. μ̂=0.006) ve öneri yüzdeleri anlamsızlaşıyor. Küçük tamponda (kapasite 5) "dolu" zaten sık, doğal bir olay: aşım sayısı çok yüksek, tahmin anlamsız.
-- *Öneri:* (a) Yeterli veri/güvenilirlik yoksa alarm verme; (b) Monte Carlo ile "30 dk içinde taşma olasılığı %X" (ADR-011'in ikinci aşaması); (c) öneri yüzdelerini makul aralığa kırp. Karar kullanıcıda.
+- *Öneri (güncellendi, aşağıdaki ADR-013'te denendi):* (a) güvenilirlik eşiği, (b) Monte Carlo, (c) öneri yüzdelerini kırpma.
+
+**ADR-013 — Güvenilirlik eşiği ve Monte Carlo denendi: yanlış alarm düşmedi (2026-11-05, uygulandı; varsayılanlar değişmedi).**
+- *Güvenilirlik eşiği* (`min_events`): kestirimin dayandığı olay sayısı (`EWMA'lanmış pencere sayısı / α`) eşiğin altındaysa alarm yok. α=0.2'de bellek ~5 dk ≈ 1 olay olduğundan `min_events≥2` tüm alarmları susturuyor; düşük α'da ise seçilim yanlılığı yüzünden yanlış alarmı artırabiliyor (α=0.05, `min_events=2`: %99), çünkü "çok olay gördüm" koşulu şişmiş kestirimleri geçiriyor. Varsayılan kapalı (0). Öneri yüzdeleri `>200%` olarak kırpılıyor (bu kalıcı fayda).
+- *Monte Carlo* (`forecast/montecarlo.py`): kuyruk λ̂, μ̂ ile ileri M/M/1 olarak 200 yol simüle edilir, `P(taşma)` hesaplanır; alarm `P ≥ prob_threshold`. İsteğe bağlı: λ ve μ olay sayısına bağlı Gamma'dan örneklenir (`mc_uncertainty`). Aynı backtest (20 seed, C 3× yavaşlıyor / yavaşlama yok):
+
+| Yöntem | Kaçırma | Yanlış alarm | Medyan ön uyarı | Süre |
+|---|---|---|---|---|
+| Akış (varsayılan) | %11 / %0 | %75 / %86 | 14.5 / 13 dk | ~1 sn |
+| MC P≥0.5 | %11 / %0 | %78 / %87 | 13.5 / 17 dk | ~60-80 sn |
+| MC P≥0.8 | %22 / %12 | %66 / %74 | 14 / 12 dk | ~50-70 sn |
+| MC P≥0.95 | %44 / %50 | %66 / %75 | 5 / 3 dk | ~50-90 sn |
+| MC belirsizlikli P≥0.5 | %19 / %0 | %72 / %79 | 14.5 / 15 dk | ~70-100 sn |
+| MC belirsizlikli P≥0.8 | %70 / %88 | %78 / %92 | 7.5 / 2 dk | ~70-100 sn |
+
+- *Sonuç:* Monte Carlo ~60× yavaş ve yanlış alarmı anlamlı düşürmedi; eşiği yükseltmek kaçırmayı artırıyor. Yani süreç gürültüsü (rastgele varış/servis) asıl sorun değil görünüyor.
+- *Hipotez (doğrulanmadı):* Asıl sorun kestirim kalitesi (λ̂, μ̂ hatalı) ve/veya yanlış alarm tanımı (ufuk içinde Q≥20 olmayan her alarm yanlış sayılıyor; Q eşiğe yaklaşıp dönen durumlar da yanlış sayılıyor). Doğrulamak için: MC'yi gerçek (oracle) λ, μ ile çalıştırıp kalibrasyonu ölç; ve "yakın ıska" sınıfı ekle.
+- *Karar bekliyor:* Varsayılan yöntem akış tahmini kalır. Sıradaki adım olarak oracle kalibrasyon deneyi öneriliyor.
 
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
@@ -144,12 +161,12 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 src/bottleneck/
   domain/      # Item, Buffer, Reading
   sim/         # engine, distributions, station, line, monitor, scenario
-  forecast/    # estimator, projection, alerts (simülatörü import etmez)
+  forecast/    # estimator, projection, montecarlo, alerts (simülatörü import etmez)
   backtest.py  # senaryo + ground truth + kaçırma/yanlış alarm/ön uyarı ölçümü
   report.py    # tablo + grafik
   cli.py       # python -m bottleneck
   app.py       # Streamlit (Faz 3)
-tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_backtest
+tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
 examples/      # demo_single_station.py, demo_line.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```
