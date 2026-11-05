@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from bottleneck.domain.buffer import Item
+from bottleneck.domain.buffer import Buffer, Item
 from bottleneck.sim.distributions import Sampler
 from bottleneck.sim.engine import Engine
 from bottleneck.sim.station import Station
@@ -12,13 +12,14 @@ from bottleneck.sim.station import Station
 class StationStats:
     name: str
     utilization: float  # fraction of time busy (rho, measured)
+    blocked: float  # fraction of time finished but unable to pass the item on
     avg_queue: float  # time-averaged number waiting
     completed: int
     throughput: float  # items per time unit
 
 
 class Line:
-    """Stations in series with unbounded buffers (blocking comes later).
+    """Stations in series. `buffer_capacity=None` -> unbounded; otherwise blocking occurs.
 
     Each station's `on_complete` hands the item to the next station, so the engine
     drives the whole line with no extra scheduling code.
@@ -29,20 +30,23 @@ class Line:
         engine: Engine,
         arrival_time: Sampler,
         stations: list[tuple[str, Sampler]],
+        buffer_capacity: int | None = None,
     ) -> None:
         if not stations:
             raise ValueError("a line needs at least one station")
         self.engine = engine
         self.arrival_time = arrival_time
         self.exited = 0
+        self.rejected = 0  # arrivals lost because the first buffer was full
         self._next_id = 0
 
         self.stations: list[Station] = []
         for name, service in stations:
-            self.stations.append(Station(name, engine, service))
+            self.stations.append(Station(name, engine, service, Buffer(buffer_capacity)))
         # Wire each station's output to the next one's input; the last one exits the line.
         for current, following in zip(self.stations, self.stations[1:], strict=False):
-            current.on_complete = following.arrive
+            current.downstream = following
+            following.upstream = current
         self.stations[-1].on_complete = self._exit
 
     def _exit(self, item: Item) -> None:
@@ -50,7 +54,10 @@ class Line:
 
     def _arrival(self) -> None:
         self._next_id += 1
-        self.stations[0].arrive(Item(self._next_id, self.engine.now))
+        if self.stations[0].can_accept():
+            self.stations[0].arrive(Item(self._next_id, self.engine.now))
+        else:
+            self.rejected += 1
         self.engine.schedule(self.arrival_time(), self._arrival)
 
     def run(self, until: float) -> list[StationStats]:
@@ -68,6 +75,7 @@ class Line:
                 StationStats(
                     name=st.name,
                     utilization=st.busy_time / elapsed,
+                    blocked=st.blocked_time / elapsed,
                     avg_queue=st.queue_area / elapsed,
                     completed=st.completed,
                     throughput=st.completed / elapsed,
@@ -77,5 +85,10 @@ class Line:
 
 
 def find_bottleneck(stats: list[StationStats]) -> StationStats:
-    """The station where work piles up: largest average queue, utilization breaks ties."""
-    return max(stats, key=lambda s: (s.avg_queue, s.utilization))
+    """The station that is working flat out: highest utilization, queue breaks ties.
+
+    Utilization counts only real processing time, so a station that is blocked or starved
+    by the true bottleneck does not look busy. Queue length alone fails with bounded
+    buffers: the queue is capped, and upstream stations fill up just from blocking.
+    """
+    return max(stats, key=lambda s: (s.utilization, s.avg_queue))
