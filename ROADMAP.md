@@ -38,6 +38,8 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [ ] Veri girişi arayüzü (sentetik üretici + olası MQTT/HTTP/CSV)
 - [x] Gerçek zamanlı akış: Streamlit içinde adım adım, `LiveSession` (ADR-017; WebSocket/SSE gerekmedi)
 - [x] Dashboard ilk dilim: hat şeması, istasyon renkleri, kuyruk grafiği, uyarı paneli (`app.py`)
+- [x] Türkçe/İngilizce arayüz ve uyarı metni (`i18n.py`, ADR-018)
+- [ ] Açılır liste simülasyon çalışırken açılmıyor: düzelt (ADR-018 açık sorun)
 - [ ] Dashboard iyileştirme: λ̂/μ̂ ve projeksiyon çizgisi, istasyon detayı, ekran görüntüsü
 - [ ] "What-if": hızı değiştir / operatör ekle, sonucu anında gör
 

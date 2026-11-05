@@ -186,6 +186,11 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Canlı akış:* `LiveSession` (`live.py`) simülasyonu, izleyiciyi ve uyarı motorunu tutar; `advance(dt)` simülasyonu `dt` dk ilerletir. Dashboard `st.fragment(run_every=1)` ile her saniye çağırır. Tek süreç, WebSocket/SSE gerekmedi. Durum/renk mantığı (`station_status`) UI'dan bağımsız ve testli: kırmızı = kuyruk eşikte, sarı = son `horizon` dk içinde uyarı var, yeşil = diğer. Adım adım ilerletmenin tek seferlik koşuyla birebir aynı sonucu verdiği test edildi (determinizm). Gerçek sensör verisi sonra gerekirse tahmin kodu değişmeden eklenir (§2). Reddedilen: ayrı FastAPI+SSE (iki süreç, kurulum karmaşası).
 - *Yeniden adlandırma:* eski paket adı `bottleneck`, pandas'ın isteğe bağlı import ettiği aynı adlı kütüphaneyle çakışıyordu (`import pandas` → `ImportError: Can't determine version for bottleneck`); Streamlit grafikleri pandas kullandığından dashboard açılmıyordu. `src/linesim/`, CLI `python -m linesim`. Sahte `__version__` hack'i reddedildi.
 
+**ADR-018 — Türkçe dil desteği (`i18n.py`); tarayıcıda test edildi (2026-11-06).**
+- *Tasarım:* Uyarı cümlesi saklanmaz, rakamlardan üretilir: `Alert.describe(lang)` → `i18n.suggestion`. Dil değişince eski uyarılar da yeni dilde görünür. `Alert.suggestion` hep İngilizce kalır (CLI ve testler buna bağlı). Arayüz metinleri `i18n.TEXT` içinde, anahtar eşitliği testli. Varsayılan dil Türkçe (`app.DEFAULT_LANG`). Her widget'a sabit `key` verildi, yoksa Streamlit widget'ı etiketiyle tanır ve dil değişince değerler sıfırlanırdı.
+- *Tarayıcı testi (Playwright, headless Chromium, proje dışı geçici venv):* başlat, yavaşlamayı aç/kapat + yeniden başlat, çalıştır: hata kutusu 0 (kullanıcının bildirdiği çökme düzeltmesi doğrulandı). Duraklat/Devam: düğme etiketi tıklamadan önceki duruma göre çiziliyordu, `on_click` callback ile düzeltildi, duraklayınca zaman donuyor.
+- **AÇIK SORUN:** Simülasyon çalışırken kenar çubuğundaki dil açılır listesi açılmıyor (liste öğeleri 0), duraklatılınca açılıyor (2). Şüphe: `st.fragment(run_every=1)` her saniye yenilenirken tarayıcıda açık popover kapanıyor/odak kayıyor. Aynı sorun tüm kenar çubuğu açılır listelerini etkiler. Denenecek: (a) dil seçimini açılır liste yerine `st.radio`/`st.segmented_control` yap, (b) yenileme sıklığını artır/azalt, (c) fragment'i yalnız ana alana sınırla ve kenar çubuğu etkileşiminde otomatik duraklat. Doğrulama: `probe2` mantığı (çalışırken ve duraklıyken `option` sayısı).
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
@@ -201,6 +206,7 @@ src/linesim/
   backtest.py  # senaryo + ground truth + kaçırma/yanlış alarm/ön uyarı ölçümü
   report.py    # tablo + grafik
   cli.py       # python -m linesim
+  i18n.py      # TR/EN arayüz metinleri + uyarı cümlesi (rakamlardan üretilir)
   live.py      # LiveSession: adım adım ilerleyen simülasyon + renk durumu (UI'sız)
   app.py       # Streamlit dashboard: python -m uv run streamlit run src/linesim/app.py
 tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest

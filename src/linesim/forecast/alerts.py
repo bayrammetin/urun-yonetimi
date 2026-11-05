@@ -11,6 +11,7 @@ from linesim.domain.reading import Reading
 from linesim.forecast.estimator import Estimate, Estimator
 from linesim.forecast.montecarlo import overflow_probability
 from linesim.forecast.projection import time_to_threshold
+from linesim.i18n import Lang, suggestion
 
 
 @dataclass(frozen=True)
@@ -51,26 +52,13 @@ class Alert:
     suggestion: str
     probability: float | None = None  # Monte Carlo only: P(threshold reached within horizon)
 
-
-def _pct(x: float, cap: float = 200.0) -> str:
-    """Percentages from noisy rates can explode (mu_hat ~ 0); show a cap instead."""
-    return f">{cap:.0f}%" if x > cap else f"{x:.0f}%"
-
-
-def _suggest(station: str, eta: float, lam: float, mu: float, prob: float | None) -> str:
-    if eta == 0:
-        return (
-            f"Station {station} is already congested: bring its speed to at least the "
-            f"arrival rate or slow the input."
+    def describe(self, lang: Lang = "en") -> str:
+        """The advice sentence in another language (`suggestion` is always English)."""
+        est = self.estimate
+        assert est.mu_hat is not None
+        return suggestion(
+            self.station, self.eta, est.lambda_hat, est.mu_hat, self.probability, lang
         )
-    lead = f"Congestion expected at station {station} in ~{eta:.0f} min"
-    if prob is not None:
-        lead = f"{prob:.0%} chance of congestion at station {station} (median ~{eta:.0f} min)"
-    if lam <= mu:
-        return f"{lead}: rates are close, so watch the queue and keep spare capacity ready."
-    speed_up = (lam / mu - 1) * 100
-    slow_input = (1 - mu / lam) * 100
-    return f"{lead}: raise its speed by {_pct(speed_up)} or slow the input by {_pct(slow_input)}."
 
 
 class AlertEngine:
@@ -130,6 +118,6 @@ class AlertEngine:
             eta=eta,
             threshold=cfg.threshold,
             estimate=est,
-            suggestion=_suggest(name, eta, est.lambda_hat, est.mu_hat, prob),
+            suggestion=suggestion(name, eta, est.lambda_hat, est.mu_hat, prob),
             probability=prob,
         )
