@@ -30,8 +30,11 @@ TEXT: dict[Lang, dict[str, str]] = {
         "seed": "Seed",
         "speed": "Simulated minutes per second",
         "start": "Start / restart",
-        "err_means": "Enter 1-26 positive numbers separated by spaces.",
-        "err_station": "Station {station!r} does not exist.",
+        "err_means": "Enter 1-26 positive numbers separated by spaces or commas.",
+        "err_station": (
+            "Station {station} does not exist: "
+            "the line has stations {available}. Pick one of them or turn the slowdown off."
+        ),
         "hint_start": "Set the scenario in the sidebar and press **Start / restart**.",
         "pause": "Pause",
         "resume": "Resume",
@@ -65,8 +68,11 @@ TEXT: dict[Lang, dict[str, str]] = {
         "seed": "Seed",
         "speed": "Saniyede simüle edilen dakika",
         "start": "Başlat / yeniden başlat",
-        "err_means": "Boşlukla ayrılmış 1-26 pozitif sayı girin.",
-        "err_station": "{station!r} istasyonu yok.",
+        "err_means": "Boşluk veya virgülle ayrılmış 1-26 pozitif sayı girin.",
+        "err_station": (
+            "{station} istasyonu yok: "
+            "hatta {available} istasyonları var. Birini seçin veya yavaşlamayı kapatın."
+        ),
         "hint_start": "Kenar çubuğunda senaryoyu ayarlayın ve **Başlat / yeniden başlat**a basın.",
         "pause": "Duraklat",
         "resume": "Devam et",

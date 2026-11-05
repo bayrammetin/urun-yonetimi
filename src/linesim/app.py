@@ -59,15 +59,16 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
     if not sb.button(tr(lang, "start"), type="primary", use_container_width=True):
         return None
     try:
-        parsed = [float(x) for x in means.split()]
+        parsed = [float(x) for x in means.replace(",", " ").split()]
         if not parsed or len(parsed) > 26 or min(parsed) <= 0:
             raise ValueError
     except ValueError:
         sb.error(tr(lang, "err_means"))
         return None
     slow = (slow_station.upper(), float(slow_at), float(slow_factor)) if slow_on else None
-    if slow and slow[0] not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[: len(parsed)]:
-        sb.error(tr(lang, "err_station", station=slow[0]))
+    available = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[: len(parsed)]
+    if slow and slow[0] not in available:
+        sb.error(tr(lang, "err_station", station=slow[0], available=", ".join(available)))
         return None
     cap = int(capacity) if bounded else None
     scenario = Scenario(parsed, float(arrival), buffer=cap, slow=slow)
