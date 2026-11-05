@@ -36,8 +36,9 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 
 ## Faz 3 — Canlı Veri Akışı ve Dashboard
 - [ ] Veri girişi arayüzü (sentetik üretici + olası MQTT/HTTP/CSV)
-- [ ] Gerçek zamanlı akış (WebSocket / SSE)
-- [ ] Web dashboard: hat şeması, istasyon renkleri (yeşil/sarı/kırmızı), kuyruk grafikleri, uyarı paneli
+- [x] Gerçek zamanlı akış: Streamlit içinde adım adım, `LiveSession` (ADR-017; WebSocket/SSE gerekmedi)
+- [x] Dashboard ilk dilim: hat şeması, istasyon renkleri, kuyruk grafiği, uyarı paneli (`app.py`)
+- [ ] Dashboard iyileştirme: λ̂/μ̂ ve projeksiyon çizgisi, istasyon detayı, ekran görüntüsü
 - [ ] "What-if": hızı değiştir / operatör ekle, sonucu anında gör
 
 ## Faz 4 — Cilalama ve GitHub Yayını

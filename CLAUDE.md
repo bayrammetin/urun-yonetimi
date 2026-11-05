@@ -42,10 +42,10 @@ Her önemli karardan veya fazdan sonra bu dosyalar güncellenir.
 
 ## Güncel Durum
 - **Faz:** 3 — Canlı veri akışı ve dashboard (Faz 2 kapandı, ADR-016)
-- **Yapıldı:** Faz 1 tamam. Faz 2: Reading + Monitor, `slow_down` senaryosu, EWMA kestirimi, projeksiyon, uyarı + öneri, backtest, CLI (`--slow`, `--alerts`, `--backtest N`, `--method montecarlo`, `--min-events`). 65 test yeşil.
-- **Sıradaki:** Faz 3 mimari kararı bekliyor: canlı akış modeli (Streamlit içinde simülasyonu adım adım ilerletmek vs ayrı API) ve ilk dilim kapsamı. Faz 2 sonucu (ADR-015/016): saf yanlış alarm %2-5, medyan ön uyarı 12-14 dk, kaçırma %17-24 (kabul edilen sınırlama; hızlı ikinci dedektör ertelendi).
+- **Yapıldı:** Faz 1 tamam. Faz 3 ilk dilim: `live.py` (LiveSession) + `app.py` (Streamlit), paket `linesim` olarak yeniden adlandırıldı (ADR-017), 71 test yeşil. Faz 2: Reading + Monitor, `slow_down` senaryosu, EWMA kestirimi, projeksiyon, uyarı + öneri, backtest, CLI (`--slow`, `--alerts`, `--backtest N`, `--method montecarlo`, `--min-events`). 65 test yeşil.
+- **Sıradaki:** Dashboard'u elle gözden geçir (`streamlit run src/linesim/app.py`), sonra iyileştirme (λ̂/μ̂ + projeksiyon çizgisi) ve what-if dilimi. Faz 2 sonucu (ADR-015/016): saf yanlış alarm %2-5, medyan ön uyarı 12-14 dk, kaçırma %17-24 (kabul edilen sınırlama; hızlı ikinci dedektör ertelendi).
 - **Not:** Öğrenme projesi: kod yazarken kavramı kısaca açıkla (neden böyle), hazır kütüphaneye kaçmadan önce mantığı göster.
 - **Stack (onaylı, 2026-11-05):** Python ≥3.11, kendi DES motoru, uv, pytest, ruff, matplotlib, Streamlit (Faz 3), MIT.
 - **Ortam hazır:** uv + venv + smoke test + ruff yeşil. GitHub: https://github.com/bayrammetin/urun-yonetimi (push yapıldı).
-- **Komutlar:** `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m linesim --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png` · `... --means 4 5 4 3 4 --arrival 6 --until 2000 --slow C 500 3 --backtest 20`
+- **Komutlar:** `python -m uv run streamlit run src/linesim/app.py` (dashboard) · `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m linesim --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png` · `... --means 4 5 4 3 4 --arrival 6 --until 2000 --slow C 500 3 --backtest 20`
 - **Klasör:** `C:\Users\furka\Desktop\urun-yonetimi` (ASCII yol şart, bkz. ARCHITECTURE.md kurulum notları).

@@ -201,7 +201,8 @@ src/linesim/
   backtest.py  # senaryo + ground truth + kaçırma/yanlış alarm/ön uyarı ölçümü
   report.py    # tablo + grafik
   cli.py       # python -m linesim
-  app.py       # Streamlit (Faz 3)
+  live.py      # LiveSession: adım adım ilerleyen simülasyon + renk durumu (UI'sız)
+  app.py       # Streamlit dashboard: python -m uv run streamlit run src/linesim/app.py
 tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
 examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
