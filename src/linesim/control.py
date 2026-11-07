@@ -48,7 +48,8 @@ class Event:
 
     t: float
     kind: Literal[
-        "proposed", "applied", "resolved", "expired", "returned", "disturbance", "recovered"
+        "proposed", "applied", "declined", "resolved", "expired", "returned",
+        "disturbance", "recovered",
     ]
     station: str
     option: Kind | None = None
@@ -132,6 +133,16 @@ class Controller:
         ep.calm = 0
         self.events.append(Event(ep.last_t, "applied", station, kind, option.percent))
 
+    def decline(self, station: str) -> None:
+        """The operator wants none of the offered fixes. The same rules as after an applied
+        fix follow: if the queue is still high `retry_after` minutes later, new ones come."""
+        ep = self._episodes.get(station)
+        if ep is None or ep.proposal is None:
+            raise ValueError(f"nothing is on offer for station {station!r}")
+        ep.proposal = None
+        ep.last_t = self.line.engine.now
+        self.events.append(Event(ep.last_t, "declined", station))
+
     # ---- proposing and applying --------------------------------------------------------
     def _offer(self, ep: _Episode) -> None:
         untried = [k for k in KINDS if k not in ep.tried]
@@ -201,10 +212,13 @@ class Controller:
         ep.diverted_mark = st.diverted
         quiet = len(st.buffer) <= self.low and not diverting
         ep.calm = ep.calm + 1 if quiet else 0
-        if not ep.applied:  # still waiting for the operator
+        if not ep.applied:  # nothing applied yet: waiting for the operator, or declined
             if ep.calm >= EXPIRE_TICKS:
                 self.events.append(Event(now, "expired", ep.station))
                 del self._episodes[ep.station]
+            elif ep.proposal is None and now - ep.last_t >= self.retry_after:
+                self._offer(ep)
+                ep.last_t = now
             return
         if ep.calm >= CALM_TICKS:
             for a in reversed(ep.applied):

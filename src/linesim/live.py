@@ -41,14 +41,16 @@ def resolve_means(means: list[float] | None, count: int | None, seed: int) -> li
     return [rng.choice(AUTO_MEANS) for _ in range(n)]
 
 
-def station_status(
-    queue_len: int, threshold: float, alert: Alert | None, now: float, horizon: float
-) -> Status:
-    """red: queue already at the alarm level. yellow: an alert is still fresh (raised within
-    one horizon). green: otherwise. A red station never needs a forecast; it is already there."""
-    if queue_len >= threshold:
+RED_FACTOR = 1.5  # red above this multiple of the alarm level (20 -> 30)
+
+
+def station_status(queue_len: int, threshold: float, capacity: int | None = None) -> Status:
+    """Color by queue length. With the default alarm level 20: 0-20 green, 21-30 yellow,
+    31 and up red. A bounded buffer that is completely full is always red (it cannot grow
+    any further, so the upper band would never be reached)."""
+    if queue_len > RED_FACTOR * threshold or (capacity is not None and queue_len >= capacity):
         return "red"
-    if alert is not None and now - alert.t_raised <= horizon:
+    if queue_len > threshold:
         return "yellow"
     return "green"
 
@@ -102,6 +104,10 @@ class LiveSession:
         assert self.controller is not None
         self.controller.accept(station, kind)
 
+    def decline(self, station: str) -> None:
+        assert self.controller is not None
+        self.controller.decline(station)
+
     @property
     def now(self) -> float:
         return self.line.engine.now
@@ -110,11 +116,22 @@ class LiveSession:
     def names(self) -> list[str]:
         return [st.name for st in self.line.stations]
 
-    def advance(self, dt: float) -> None:
-        """Run the simulation `dt` minutes further."""
+    def advance(self, dt: float, stop_on_proposal: bool = False) -> None:
+        """Run the simulation `dt` minutes further.
+
+        With `stop_on_proposal` it moves in one-minute steps and stops as soon as fixes are
+        on offer, so the dashboard can wait for the operator's choice at exactly that moment.
+        """
         if dt <= 0:
             raise ValueError(f"dt must be > 0, got {dt}")
-        self.line.engine.run(until=self.now + dt)
+        target = self.now + dt
+        if not stop_on_proposal:
+            self.line.engine.run(until=target)
+            return
+        while self.now < target:
+            self.line.engine.run(until=min(self.now + 1.0, target))
+            if self.proposals:
+                return
 
     def latest_alert(self, station: str) -> Alert | None:
         return next((a for a in reversed(self.alerts) if a.station == station), None)
@@ -123,10 +140,7 @@ class LiveSession:
         last = next((r for r in reversed(self.readings) if r.station == station), None)
         if last is None:
             return "green"
-        return station_status(
-            last.queue_len, self.config.threshold, self.latest_alert(station),
-            self.now, self.config.horizon,
-        )
+        return station_status(last.queue_len, self.config.threshold, self.config.buffer_capacity)
 
     def queue_history(self, station: str) -> list[tuple[float, int]]:
         return [(r.t, r.queue_len) for r in self.readings if r.station == station]

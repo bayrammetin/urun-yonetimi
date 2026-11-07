@@ -39,8 +39,10 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Gerçek zamanlı akış: Streamlit içinde adım adım, `LiveSession` (ADR-017; WebSocket/SSE gerekmedi)
 - [x] Dashboard ilk dilim: hat şeması, istasyon renkleri, kuyruk grafiği, uyarı paneli (`app.py`)
 - [x] Türkçe/İngilizce arayüz ve uyarı metni (`i18n.py`, ADR-018)
-- [ ] Açılır liste simülasyon çalışırken açılmıyor: düzelt (ADR-018 açık sorun)
+- [ ] (Ertelendi, göze batmıyor) Açılır liste simülasyon çalışırken açılmıyor (ADR-018 açık sorun). Belirti: `Language / Dil` listesine tıklayınca liste açılmıyor (öğe sayısı 0), duraklatınca açılıyor (2); tüm kenar çubuğu açılır listelerini etkiliyor. Şüphe: `st.fragment(run_every=1)` yenilemesi. Ama kenar çubuğu fragment dışında, yani sebep başka olabilir. Rahatsız eder hale gelirse: önce `run_every=None` ile deney (liste açılıyorsa suçlu fragment), sonra yenileme sıklığı veya kenar çubuğu etkileşiminde otomatik duraklatma. `st.radio` seçeneği reddedildi (çok dil olursa uzar). Geçici çözüm: dili değiştirmeden önce Duraklat'a bas.
 - [ ] Dashboard iyileştirme: λ̂/μ̂ ve projeksiyon çizgisi, istasyon detayı, ekran görüntüsü
+- [x] Renkler kuyruğa göre (0-20 yeşil, 21-30 sarı, 31+ kırmızı), üçüncü seçenek "Bir şey yapma", yeni uyarıda yanıp sönen ok, öneri çıkınca simülasyon seçime kadar bekler (ADR-020)
+- [ ] Kalıcı yavaşlama (`slow`) geçici çözümlerle düzelmiyor: bitiş süresi ekle veya varsayılanı kapat (karar bekliyor)
 - [x] Çözüm önerisi ve uygulama: uyarıda rastgele 2 çözüm (hız artır, ek istasyon, öncekileri yavaşlat, depo), kullanıcı seçer, sorun bitince geri alınır; rastgele arıza ile darboğaz kayar; ürün başına süre farkı (`control.py`, ADR-020)
 - [ ] "What-if": hızı değiştir / operatör ekle, sonucu anında gör (kısmen ADR-020 ile karşılandı, gözden geçir)
 

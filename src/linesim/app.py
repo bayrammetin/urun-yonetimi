@@ -3,6 +3,8 @@
 Run:  python -m uv run streamlit run src/linesim/app.py
 """
 
+import time
+
 import pandas as pd
 import streamlit as st
 
@@ -15,6 +17,7 @@ from linesim.live import LiveSession, resolve_means
 DEFAULT_LANG: Lang = "tr"
 COLORS = {"green": "#2e9e5b", "yellow": "#e0a800", "red": "#d64545"}
 
+NEW_ALERT_SECONDS = 6.0  # how long the blinking arrow marks a fresh alert (wall clock)
 WARNING_TRIANGLE = (
     '<svg viewBox="0 0 24 22" width="30" height="27" xmlns="http://www.w3.org/2000/svg">'
     '<path d="M12 1.5 L23 20.5 H1 Z" fill="#ffd43b" stroke="#6b4e00" stroke-width="1.6" '
@@ -42,6 +45,24 @@ STYLE = """
   position: absolute; top: -14px; right: -10px; z-index: 2;
   filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); animation: fx-bob .9s ease-in-out infinite;
 }
+@keyframes fx-blink-down {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: .15; transform: translateY(6px); }
+}
+.alert-arrow { font-size: 1.9rem; line-height: 1; color: #e07b00; text-align: center;
+  animation: fx-blink-down .8s ease-in-out infinite; }
+/* Explicit colours for both the button and its text: in the dark theme Streamlit keeps the
+   button background black, which hid the dark text. */
+.st-key-fixwin button {
+  background: #fffaf0 !important; border: 1px solid #d9b44a !important;
+}
+.st-key-fixwin button p { color: #3b2f00 !important; }
+.st-key-fixwin button:hover, .st-key-fixwin button:focus, .st-key-fixwin button:active {
+  background: #ffd43b !important; border-color: #b58900 !important;
+}
+.st-key-fixwin button:hover p, .st-key-fixwin button:focus p, .st-key-fixwin button:active p {
+  color: #000 !important;
+}
 .st-key-fixwin {
   position: sticky; top: 4rem; z-index: 50; padding: 4px 16px 12px;
   border: 2px solid #e0a800; border-radius: 14px; background: rgba(255,244,214,.97);
@@ -49,6 +70,7 @@ STYLE = """
 }
 .fixwin-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #3b2f00;
   padding-top: 8px; }
+.fixwin-note { color: #6b4e00; font-size: .85rem; margin: 2px 0 8px; }
 """
 
 
@@ -209,6 +231,13 @@ def _accept(station: str, kind: Kind) -> None:
         pass
 
 
+def _decline(station: str) -> None:
+    try:
+        st.session_state.live.decline(station)
+    except ValueError:
+        pass
+
+
 def _event_text(e: Event, lang: Lang) -> str:
     what = ""
     if e.kind == "applied" and e.option is not None:
@@ -223,6 +252,10 @@ def _render_window(live: LiveSession, lang: Lang) -> None:
     if not proposals:
         return
     with st.container(key="fixwin"):
+        st.markdown(
+            f'<div class="fixwin-note">{tr(lang, "waiting_for_choice")}</div>',
+            unsafe_allow_html=True,
+        )
         for prop in proposals:
             title = tr(lang, "propose_title", station=prop.station)
             st.markdown(
@@ -237,6 +270,13 @@ def _render_window(live: LiveSession, lang: Lang) -> None:
                     args=(opt.station, opt.kind),
                     use_container_width=True,
                 )
+            st.button(
+                tr(lang, "opt_nothing"),
+                key=f"no-{prop.id}",
+                on_click=_decline,
+                args=(prop.station,),
+                use_container_width=True,
+            )
 
 
 def _render_active_fixes(live: LiveSession, lang: Lang) -> None:
@@ -272,18 +312,25 @@ def _render(live: LiveSession) -> None:
     st.subheader(tr(lang, "alerts"))
     if not live.alerts:
         st.info(tr(lang, "no_alerts"))
+    seen: dict[tuple[int, str, float], float] = st.session_state.setdefault("alert_seen", {})
+    clock = time.time()
     for a in reversed(live.alerts[-8:]):
-        st.warning(tr(lang, "alert_line", t=a.t_raised, text=a.describe(lang)))
+        first = seen.setdefault((st.session_state.run_id, a.station, a.t_raised), clock)
+        body, side = st.columns([30, 1], vertical_alignment="center")
+        body.warning(tr(lang, "alert_line", t=a.t_raised, text=a.describe(lang)))
+        if clock - first < NEW_ALERT_SECONDS:
+            side.markdown('<div class="alert-arrow">&#11015;</div>', unsafe_allow_html=True)
     _render_events(live, lang)
 
 
 @st.fragment(run_every=1)
 def _live_view() -> None:
     """Re-runs every second on its own. Always the same fragment (never swapped out on
-    pause or restart); when paused it only redraws."""
+    pause or restart); when paused it only redraws. The simulation also waits, without any
+    button press, while fixes are on offer and resumes once one is chosen."""
     live: LiveSession = st.session_state.live
-    if st.session_state.get("running", False):
-        live.advance(st.session_state.speed)
+    if st.session_state.get("running", False) and not live.proposals:
+        live.advance(st.session_state.speed, stop_on_proposal=True)
     _render(live)
 
 

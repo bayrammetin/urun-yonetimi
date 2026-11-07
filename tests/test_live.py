@@ -40,16 +40,17 @@ def test_queue_history_grows_with_time():
     assert len(live.queue_history("A")) == 30
 
 
-class _A:  # minimal stand-in: station_status only reads t_raised
-    def __init__(self, t: float) -> None:
-        self.t_raised = t
+def test_station_status_bands():
+    """0-20 green, 21-30 yellow, 31+ red (alarm level 20)."""
+    assert [station_status(q, 20) for q in (0, 20)] == ["green", "green"]
+    assert [station_status(q, 20) for q in (21, 30)] == ["yellow", "yellow"]
+    assert [station_status(q, 20) for q in (31, 80)] == ["red", "red"]
 
 
-def test_station_status_rules():
-    assert station_status(25, 20, None, now=0, horizon=30) == "red"
-    assert station_status(5, 20, _A(100), now=120, horizon=30) == "yellow"
-    assert station_status(5, 20, _A(100), now=131, horizon=30) == "green"  # alert went stale
-    assert station_status(5, 20, None, now=0, horizon=30) == "green"
+def test_full_bounded_buffer_is_red():
+    assert station_status(18, 18, capacity=20) == "green"
+    assert station_status(19, 18, capacity=20) == "yellow"
+    assert station_status(20, 18, capacity=20) == "red"
 
 
 def test_resolve_means_keeps_typed_values() -> None:

@@ -203,3 +203,36 @@ def test_default_live_session_is_unchanged() -> None:
 def test_default_retry_time_is_thirty_minutes() -> None:
     s = LiveSession(SC, AlertConfig(), seed=7, respond=True)
     assert s.controller is not None and s.controller.retry_after == 30.0
+
+
+def test_declining_drops_the_window_then_offers_again_if_still_congested() -> None:
+    s = live(retry_after=30.0)
+    run_until_proposal(s)
+    s.decline("C")
+    assert s.proposals == []
+    assert s.controller.events[-1].kind == "declined"  # type: ignore[union-attr]
+    declined_at = s.now
+    while not s.proposals and s.now < declined_at + 120:
+        s.advance(1)
+    assert s.proposals, "nothing was done, so the problem persists and new fixes are offered"
+    assert s.now - declined_at >= 30.0
+
+
+def test_decline_without_a_proposal_is_rejected() -> None:
+    s = live()
+    with pytest.raises(ValueError):
+        s.decline("C")
+
+
+def test_advance_can_stop_at_the_moment_fixes_are_offered() -> None:
+    s = live()
+    while not s.proposals and s.now < 1500:
+        s.advance(10, stop_on_proposal=True)
+    assert s.proposals
+    stopped_at = s.now
+    # the very minute the alert fired: not up to 10 minutes later
+    alert_time = max(a.t_raised for a in s.alerts)
+    assert 0 <= stopped_at - alert_time < 1.0 + 1e-9
+    s.decline("C")
+    s.advance(5, stop_on_proposal=True)
+    assert s.now == stopped_at + 5
