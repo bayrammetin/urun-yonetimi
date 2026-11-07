@@ -16,7 +16,8 @@ TEXT: dict[Lang, dict[str, str]] = {
         "caption": "Forecasts congestion before it happens, then suggests an action.",
         "language": "Language",
         "scenario": "Scenario",
-        "means": "Mean service time per station (min)",
+        "means": "Mean service time per station (min); blank = automatic",
+        "station_count": "Number of stations (blank = automatic, 4-6)",
         "arrival": "Mean time between arrivals (min)",
         "limited_buffer": "Limited buffer",
         "capacity": "Buffer capacity",
@@ -31,6 +32,7 @@ TEXT: dict[Lang, dict[str, str]] = {
         "speed": "Simulated minutes per second",
         "start": "Start / restart",
         "err_means": "Enter 1-26 positive numbers separated by spaces or commas.",
+        "err_count": "{count} stations requested but {given} service times were entered.",
         "err_station": (
             "Station {station} does not exist: "
             "the line has stations {available}. Pick one of them or turn the slowdown off."
@@ -54,7 +56,8 @@ TEXT: dict[Lang, dict[str, str]] = {
         "caption": "Yığılmayı olmadan önce tahmin eder, sonra bir aksiyon önerir.",
         "language": "Dil",
         "scenario": "Senaryo",
-        "means": "İstasyon başına ortalama işlem süresi (dk)",
+        "means": "İstasyon başına ortalama işlem süresi (dk); boş = otomatik",
+        "station_count": "İstasyon sayısı (boş = otomatik, 4-6)",
         "arrival": "Ortalama varış aralığı (dk)",
         "limited_buffer": "Sınırlı tampon",
         "capacity": "Tampon kapasitesi",
@@ -69,6 +72,7 @@ TEXT: dict[Lang, dict[str, str]] = {
         "speed": "Saniyede simüle edilen dakika",
         "start": "Başlat / yeniden başlat",
         "err_means": "Boşluk veya virgülle ayrılmış 1-26 pozitif sayı girin.",
+        "err_count": "{count} istasyon istendi ama {given} işlem süresi girildi.",
         "err_station": (
             "{station} istasyonu yok: "
             "hatta {available} istasyonları var. Birini seçin veya yavaşlamayı kapatın."

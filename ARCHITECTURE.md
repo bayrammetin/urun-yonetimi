@@ -191,6 +191,11 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Tarayıcı testi (Playwright, headless Chromium, proje dışı geçici venv):* başlat, yavaşlamayı aç/kapat + yeniden başlat, çalıştır: hata kutusu 0 (kullanıcının bildirdiği çökme düzeltmesi doğrulandı). Duraklat/Devam: düğme etiketi tıklamadan önceki duruma göre çiziliyordu, `on_click` callback ile düzeltildi, duraklayınca zaman donuyor.
 - **AÇIK SORUN:** Simülasyon çalışırken kenar çubuğundaki dil açılır listesi açılmıyor (liste öğeleri 0), duraklatılınca açılıyor (2). Şüphe: `st.fragment(run_every=1)` her saniye yenilenirken tarayıcıda açık popover kapanıyor/odak kayıyor. Aynı sorun tüm kenar çubuğu açılır listelerini etkiler. Denenecek: (a) dil seçimini açılır liste yerine `st.radio`/`st.segmented_control` yap, (b) yenileme sıklığını artır/azalt, (c) fragment'i yalnız ana alana sınırla ve kenar çubuğu etkileşiminde otomatik duraklat. Doğrulama: `probe2` mantığı (çalışırken ve duraklıyken `option` sayısı).
 
+**ADR-019 — İstasyon sayısı alanı ve otomatik hat (2026-11-07).**
+- *Karar:* Kenar çubuğunda "İstasyon sayısı" alanı (yavaşlayan istasyon kutusunun altında). Boş bırakılırsa 4-6 istasyon seed'den üretilir. İşlem süresi kutusu varsayılan olarak boş: yazılırsa hattı o belirler, boşsa süreler (3-5 dk) seed'den üretilir. Sayı ile süre sayısı uyuşmazsa hata.
+- *Neden:* Dolu varsayılan süreler otomatik atamayı imkansız kılardı. Mantık `live.resolve_means` içinde, UI'sız ve testli; kendi `random.Random(seed)` akışını kullanır, simülasyonun rastgelelik akışına dokunmaz.
+- *Test:* 4 birim test + tarayıcıda (Playwright) boş/9/4 süre/uyuşmazlık/olmayan yavaşlama istasyonu doğrulandı.
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**

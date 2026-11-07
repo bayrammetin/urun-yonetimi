@@ -9,7 +9,7 @@ import streamlit as st
 from linesim.backtest import Scenario
 from linesim.forecast.alerts import AlertConfig
 from linesim.i18n import LANGUAGES, Lang, tr
-from linesim.live import LiveSession
+from linesim.live import LiveSession, resolve_means
 
 DEFAULT_LANG: Lang = "tr"
 COLORS = {"green": "#2e9e5b", "yellow": "#e0a800", "red": "#d64545"}
@@ -32,7 +32,7 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
     )
     lang = _lang()
     sb.header(tr(lang, "scenario"))
-    means = sb.text_input(tr(lang, "means"), "4 5 4 3 4", key="means")
+    means = sb.text_input(tr(lang, "means"), "", placeholder="4 5 4 3 4", key="means")
     arrival = sb.number_input(tr(lang, "arrival"), 0.5, 60.0, 6.0, 0.5, key="arrival")
     bounded = sb.checkbox(tr(lang, "limited_buffer"), value=False, key="bounded")
     capacity = sb.number_input(
@@ -43,6 +43,9 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
     slow_on = sb.checkbox(tr(lang, "slow_on"), value=True, key="slow_on")
     slow_station = sb.text_input(
         tr(lang, "station"), "C", max_chars=1, disabled=not slow_on, key="slow_station"
+    )
+    count = sb.number_input(
+        tr(lang, "station_count"), 1, 26, value=None, placeholder="4-6", key="station_count"
     )
     slow_at = sb.number_input(
         tr(lang, "at_minute"), 0, 100_000, 300, disabled=not slow_on, key="slow_at"
@@ -59,12 +62,17 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
     if not sb.button(tr(lang, "start"), type="primary", use_container_width=True):
         return None
     try:
-        parsed = [float(x) for x in means.replace(",", " ").split()]
-        if not parsed or len(parsed) > 26 or min(parsed) <= 0:
+        typed = [float(x) for x in means.replace(",", " ").split()]
+        if len(typed) > 26 or (typed and min(typed) <= 0):
             raise ValueError
     except ValueError:
         sb.error(tr(lang, "err_means"))
         return None
+    n = int(count) if count is not None else None
+    if typed and n is not None and n != len(typed):
+        sb.error(tr(lang, "err_count", count=n, given=len(typed)))
+        return None
+    parsed = resolve_means(typed, n, int(seed))
     slow = (slow_station.upper(), float(slow_at), float(slow_factor)) if slow_on else None
     available = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[: len(parsed)]
     if slow and slow[0] not in available:

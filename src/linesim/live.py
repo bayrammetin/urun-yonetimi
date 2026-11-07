@@ -20,6 +20,25 @@ from linesim.sim.scenario import slow_down
 
 Status = Literal["green", "yellow", "red"]
 
+AUTO_STATIONS = (4, 6)
+AUTO_MEANS = (3.0, 3.5, 4.0, 4.5, 5.0)
+
+
+def resolve_means(means: list[float] | None, count: int | None, seed: int) -> list[float]:
+    """Decide the line from what the user typed. Anything left blank is generated from the
+    seed (not the simulation's own random stream), so the same inputs give the same line.
+
+    - means given: they define the line; a `count` that disagrees is an error.
+    - means blank: `count` stations, or 4-6 if the count is blank too.
+    """
+    if means:
+        if count is not None and count != len(means):
+            raise ValueError(f"{count} stations requested but {len(means)} service times given")
+        return means
+    rng = random.Random(seed)
+    n = count if count is not None else rng.randint(*AUTO_STATIONS)
+    return [rng.choice(AUTO_MEANS) for _ in range(n)]
+
 
 def station_status(
     queue_len: int, threshold: float, alert: Alert | None, now: float, horizon: float
