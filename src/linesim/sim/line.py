@@ -1,5 +1,6 @@
 """A serial production line: source -> station 1 -> station 2 -> ... -> exit."""
 
+import math
 from dataclasses import dataclass
 
 from linesim.domain.buffer import Buffer, Item
@@ -40,6 +41,9 @@ class Line:
         self.exited = 0
         self.rejected = 0  # arrivals lost because the first buffer was full
         self._next_id = 0
+        # Named multipliers on the time between arrivals (>1 = the source slows down).
+        self.arrival_factors: dict[str, float] = {}
+        self.helpers: dict[str, Station] = {}  # station name -> its extra station
 
         self.stations: list[Station] = []
         for name, service in stations:
@@ -59,7 +63,41 @@ class Line:
             self.stations[0].arrive(Item(self._next_id, self.engine.now))
         else:
             self.rejected += 1
-        self.engine.schedule(self.arrival_time(), self._arrival)
+        gap = self.arrival_time() * math.prod(self.arrival_factors.values())
+        self.engine.schedule(gap, self._arrival)
+
+    def station(self, name: str) -> Station:
+        found = next((s for s in self.stations if s.name == name), None)
+        if found is None:
+            raise ValueError(f"unknown station {name!r}")
+        return found
+
+    def add_helper(self, name: str) -> Station:
+        """Open a second server next to `name` ("C" -> "C2"): it shares C's queue and passes
+        its finished items to the same next station."""
+        main = self.station(name)
+        if main.helper is not None:
+            raise ValueError(f"station {name} already has a helper")
+        sampler = main.service_time
+        helper = Station(f"{name}2", self.engine, lambda: sampler(), Buffer(main.buffer.capacity))
+        helper.donor = main
+        helper.downstream = main.downstream
+        helper.on_complete = main.on_complete
+        main.helper = helper
+        if main.downstream is not None:
+            main.downstream.side_upstreams.append(helper)
+        self.helpers[name] = helper
+        helper._pull()  # start at once if work is already waiting
+        return helper
+
+    def close_helper(self, name: str) -> None:
+        """Retire the helper: it finishes what it holds and then leaves the line."""
+        helper = self.helpers.pop(name, None)
+        if helper is None:
+            return
+        helper.closing = True
+        if not helper.busy:
+            helper.detach()
 
     def start(self) -> None:
         """Schedule the first arrival. Call once, then advance with `engine.run(until=...)`."""

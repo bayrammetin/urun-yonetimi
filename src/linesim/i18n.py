@@ -50,6 +50,28 @@ TEXT: dict[Lang, dict[str, str]] = {
         "no_alerts": "No alerts yet.",
         "alert_line": "**t={t:.0f} min** · {text}",
         "minute": "minute",
+        "respond_on": "Offer fixes for congestion and add random disturbances",
+        "retry_after": "Offer new fixes after (min)",
+        "calm_after": "Calm time before a disturbance (min)",
+        "propose_title": "Congestion at station {station}: choose a fix",
+        "opt_speed_up": "Speed up {station} by {percent}%",
+        "opt_extra_station": "Open an extra station {station}2 below {station}",
+        "opt_slow_upstream": "Slow the stations before {station} by {percent}%",
+        "opt_warehouse": "Send the excess items of {station} to the warehouse",
+        "ev_proposed": "{station}: two fixes offered",
+        "ev_applied": "{station}: applied. {what}",
+        "ev_resolved": "{station}: congestion over, fixes undone",
+        "ev_expired": "{station}: the queue shrank by itself, proposal dropped",
+        "ev_returned": "{station}: warehouse emptied, items are back",
+        "ev_disturbance": "Station {station} slowed down (x{value})",
+        "ev_recovered": "Station {station} is back to normal speed",
+        "events": "Event log",
+        "no_events": "Nothing has happened yet.",
+        "helper_busy": "working",
+        "helper_idle": "idle",
+        "helper_closing": "closing",
+        "warehouse_label": "warehouse {n}",
+        "fixes_active": "fixes: {what}",
     },
     "tr": {
         "title": "Dinamik darboğaz ve kuyruk simülatörü",
@@ -90,6 +112,28 @@ TEXT: dict[Lang, dict[str, str]] = {
         "no_alerts": "Henüz uyarı yok.",
         "alert_line": "**t={t:.0f} dk** · {text}",
         "minute": "dakika",
+        "respond_on": "Yığılmaya çözüm öner ve rastgele arızalar ekle",
+        "retry_after": "Yeni çözüm önerme süresi (dk)",
+        "calm_after": "Arızadan önceki sakin süre (dk)",
+        "propose_title": "{station} istasyonunda yığılma: bir çözüm seçin",
+        "opt_speed_up": "{station} hızını %{percent} artır",
+        "opt_extra_station": "{station} altına ek istasyon aç ({station}2)",
+        "opt_slow_upstream": "{station} öncesi istasyonları %{percent} yavaşlat",
+        "opt_warehouse": "{station} fazla ürünlerini depoya aktar",
+        "ev_proposed": "{station}: iki çözüm önerildi",
+        "ev_applied": "{station}: uygulandı. {what}",
+        "ev_resolved": "{station}: yığılma bitti, çözümler geri alındı",
+        "ev_expired": "{station}: kuyruk kendiliğinden eridi, öneri kaldırıldı",
+        "ev_returned": "{station}: depo boşaldı, ürünler geri döndü",
+        "ev_disturbance": "{station} istasyonu yavaşladı (x{value})",
+        "ev_recovered": "{station} istasyonu normal hıza döndü",
+        "events": "Olay günlüğü",
+        "no_events": "Henüz bir şey olmadı.",
+        "helper_busy": "çalışıyor",
+        "helper_idle": "boşta",
+        "helper_closing": "kapanıyor",
+        "warehouse_label": "depo {n}",
+        "fixes_active": "çözümler: {what}",
     },
 }
 
@@ -144,3 +188,8 @@ def suggestion(
             f"veya girişi {_pct(slow_input)} yavaşlatın."
         )
     return f"{lead}: raise its speed by {_pct(speed_up)} or slow the input by {_pct(slow_input)}."
+
+
+def option_label(lang: Lang, kind: str, station: str, percent: int | None) -> str:
+    """One-line description of a fix, e.g. "Speed up C by 40%"."""
+    return tr(lang, f"opt_{kind}", station=station, percent=percent)

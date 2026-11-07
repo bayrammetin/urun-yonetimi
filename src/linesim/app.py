@@ -7,19 +7,56 @@ import pandas as pd
 import streamlit as st
 
 from linesim.backtest import Scenario
+from linesim.control import Event, Kind
 from linesim.forecast.alerts import AlertConfig
-from linesim.i18n import LANGUAGES, Lang, tr
+from linesim.i18n import LANGUAGES, Lang, option_label, tr
 from linesim.live import LiveSession, resolve_means
 
 DEFAULT_LANG: Lang = "tr"
 COLORS = {"green": "#2e9e5b", "yellow": "#e0a800", "red": "#d64545"}
+
+WARNING_TRIANGLE = (
+    '<svg viewBox="0 0 24 22" width="30" height="27" xmlns="http://www.w3.org/2000/svg">'
+    '<path d="M12 1.5 L23 20.5 H1 Z" fill="#ffd43b" stroke="#6b4e00" stroke-width="1.6" '
+    'stroke-linejoin="round"/><rect x="11" y="8" width="2" height="6.5" rx="1" fill="#3b2f00"/>'
+    '<circle cx="12" cy="17" r="1.2" fill="#3b2f00"/></svg>'
+)
+STYLE = """
+@keyframes fx-pulse-red {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(214,69,69,.75); transform: scale(1); }
+  50% { box-shadow: 0 0 0 16px rgba(214,69,69,0); transform: scale(1.05); }
+}
+@keyframes fx-pulse-yellow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224,168,0,.65); }
+  50% { box-shadow: 0 0 0 12px rgba(224,168,0,0); }
+}
+@keyframes fx-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes fx-pop {
+  from { opacity: 0; transform: scale(.92) translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+.st-wrap { position: relative; }
+.st-box.fx-red { animation: fx-pulse-red 1.1s ease-out infinite; }
+.st-box.fx-yellow { animation: fx-pulse-yellow 2s ease-out infinite; }
+.st-warn {
+  position: absolute; top: -14px; right: -10px; z-index: 2;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); animation: fx-bob .9s ease-in-out infinite;
+}
+.st-key-fixwin {
+  position: sticky; top: 4rem; z-index: 50; padding: 4px 16px 12px;
+  border: 2px solid #e0a800; border-radius: 14px; background: rgba(255,244,214,.97);
+  box-shadow: 0 12px 32px rgba(0,0,0,.28); animation: fx-pop .35s ease-out;
+}
+.fixwin-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #3b2f00;
+  padding-top: 8px; }
+"""
 
 
 def _lang() -> Lang:
     return st.session_state.get("lang", DEFAULT_LANG)
 
 
-def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
+def _sidebar() -> tuple[Scenario, AlertConfig, int, float, dict[str, object]] | None:
     """Scenario form. Returns the parsed settings when the start button is pressed.
 
     Every widget has a fixed `key`: Streamlit otherwise identifies a widget by its label, so
@@ -57,6 +94,13 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
     sb.subheader(tr(lang, "alerts_speed"))
     horizon = sb.slider(tr(lang, "horizon"), 10, 120, 30, key="horizon")
     seed = sb.number_input(tr(lang, "seed"), 0, 10_000, 42, key="seed")
+    respond = sb.checkbox(tr(lang, "respond_on"), value=True, key="respond")
+    retry_after = sb.number_input(
+        tr(lang, "retry_after"), 1, 600, 30, disabled=not respond, key="retry_after"
+    )
+    calm_after = sb.number_input(
+        tr(lang, "calm_after"), 10, 1000, 60, disabled=not respond, key="calm_after"
+    )
     speed = sb.slider(tr(lang, "speed"), 1, 60, 10, key="speed_input")
 
     if not sb.button(tr(lang, "start"), type="primary", use_container_width=True):
@@ -80,25 +124,73 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float] | None:
         return None
     cap = int(capacity) if bounded else None
     scenario = Scenario(parsed, float(arrival), buffer=cap, slow=slow)
-    return scenario, AlertConfig(buffer_capacity=cap, horizon=float(horizon)), int(seed), speed
+    extras: dict[str, object] = {
+        "respond": respond, "retry_after": float(retry_after), "calm_after": float(calm_after),
+    }
+    config = AlertConfig(buffer_capacity=cap, horizon=float(horizon))
+    return scenario, config, int(seed), speed, extras
+
+
+def _station_box(name: str, status: str, queue: int, lang: Lang) -> str:
+    """One station. A station with a problem pulses and wears a warning triangle.
+
+    Streamlit patches the changed text in place instead of rebuilding the element, so the CSS
+    pulse keeps running across the one-second redraws (measured in the browser).
+    """
+    effect, sign = "", ""
+    if status != "green":
+        effect = f"fx-{status}"
+        label = tr(lang, "status_" + status)
+        sign = f'<div class="st-warn" title="{label}">{WARNING_TRIANGLE}</div>'
+    return (
+        f'<div class="st-wrap">{sign}'
+        f'<div class="st-box {effect}" style="background:{COLORS[status]};color:white;'
+        f'border-radius:10px;padding:14px 18px;text-align:center;min-width:90px">'
+        f'<div style="font-size:1.6rem;font-weight:700">{name}</div>'
+        f'<div>{tr(lang, "queue_label")} {queue}</div>'
+        f'<div style="font-size:.8rem">{tr(lang, "status_" + status)}</div></div></div>'
+    )
+
+
+def _helper_box(live: LiveSession, name: str, lang: Lang) -> str:
+    helper = live.line.station(name).helper
+    if helper is None:
+        return ""
+    state = "closing" if helper.closing else ("busy" if helper.busy else "idle")
+    return (
+        '<div style="background:#3b6fb6;color:white;border-radius:10px;padding:8px 14px;'
+        'text-align:center;margin-top:8px">'
+        f'<div style="font-size:1.1rem;font-weight:700">{helper.name}</div>'
+        f'<div style="font-size:.8rem">{tr(lang, "helper_" + state)}</div></div>'
+    )
+
+
+def _warehouse_note(live: LiveSession, name: str, lang: Lang) -> str:
+    n = len(live.line.station(name).warehouse)
+    if n == 0:
+        return ""
+    return (
+        '<div style="font-size:.8rem;text-align:center;margin-top:6px;opacity:.85">'
+        f'{tr(lang, "warehouse_label", n=n)}</div>'
+    )
 
 
 def _line_diagram(live: LiveSession, lang: Lang) -> str:
-    boxes = []
+    columns = []
     for name in live.names:
         status = live.status(name)
         last = live.queue_history(name)[-1][1] if live.readings else 0
-        boxes.append(
-            f'<div style="background:{COLORS[status]};color:white;border-radius:10px;'
-            f'padding:14px 18px;text-align:center;min-width:90px">'
-            f'<div style="font-size:1.6rem;font-weight:700">{name}</div>'
-            f'<div>{tr(lang, "queue_label")} {last}</div>'
-            f'<div style="font-size:.8rem">{tr(lang, "status_" + status)}</div></div>'
+        columns.append(
+            "<div>"
+            + _station_box(name, status, last, lang)
+            + _helper_box(live, name, lang)
+            + _warehouse_note(live, name, lang)
+            + "</div>"
         )
-    arrow = '<div style="font-size:1.6rem;align-self:center">&rarr;</div>'
+    arrow = '<div style="font-size:1.6rem;align-self:flex-start;padding-top:18px">&rarr;</div>'
     return (
         '<div style="display:flex;gap:10px;flex-wrap:wrap">'
-        + arrow.join(boxes)
+        + arrow.join(columns)
         + "</div>"
     )
 
@@ -110,10 +202,70 @@ def _queue_frame(live: LiveSession, lang: Lang, window: float = 240.0) -> pd.Dat
     return frame[frame.index >= live.now - window]
 
 
+def _accept(station: str, kind: Kind) -> None:
+    try:
+        st.session_state.live.accept(station, kind)
+    except ValueError:  # the proposal was replaced or withdrawn a moment ago
+        pass
+
+
+def _event_text(e: Event, lang: Lang) -> str:
+    what = ""
+    if e.kind == "applied" and e.option is not None:
+        what = option_label(lang, e.option, e.station, int(e.value) if e.value else None)
+    value = f"{e.value:g}" if e.value is not None else ""
+    return tr(lang, f"ev_{e.kind}", station=e.station, what=what, value=value)
+
+
+def _render_window(live: LiveSession, lang: Lang) -> None:
+    """The fix offers, as a pop-up style window between the pause button and the line."""
+    proposals = live.proposals
+    if not proposals:
+        return
+    with st.container(key="fixwin"):
+        for prop in proposals:
+            title = tr(lang, "propose_title", station=prop.station)
+            st.markdown(
+                f'<div class="fixwin-title">{WARNING_TRIANGLE}<span>{title}</span></div>',
+                unsafe_allow_html=True,
+            )
+            for opt in prop.options:
+                st.button(
+                    option_label(lang, opt.kind, opt.station, opt.percent),
+                    key=f"acc-{prop.id}-{opt.kind}",
+                    on_click=_accept,
+                    args=(opt.station, opt.kind),
+                    use_container_width=True,
+                )
+
+
+def _render_active_fixes(live: LiveSession, lang: Lang) -> None:
+    if live.controller is None:
+        return
+    for name in live.names:
+        active = live.controller.active(name)
+        if active:
+            what = "; ".join(option_label(lang, o.kind, name, o.percent) for o in active)
+            st.caption(f"{name} - {tr(lang, 'fixes_active', what=what)}")
+
+
+def _render_events(live: LiveSession, lang: Lang) -> None:
+    if live.controller is None:
+        return
+    st.subheader(tr(lang, "events"))
+    events = live.controller.events
+    if not events:
+        st.caption(tr(lang, "no_events"))
+    for e in reversed(events[-10:]):
+        st.markdown(f"**t={e.t:.0f}** · {_event_text(e, lang)}")
+
+
 def _render(live: LiveSession) -> None:
     lang = _lang()
+    _render_window(live, lang)
     st.markdown(f"**{tr(lang, 'sim_time', now=live.now)}**")
     st.markdown(_line_diagram(live, lang), unsafe_allow_html=True)
+    _render_active_fixes(live, lang)
     if live.readings:
         st.subheader(tr(lang, "queue_chart"))
         st.line_chart(_queue_frame(live, lang))
@@ -122,6 +274,7 @@ def _render(live: LiveSession) -> None:
         st.info(tr(lang, "no_alerts"))
     for a in reversed(live.alerts[-8:]):
         st.warning(tr(lang, "alert_line", t=a.t_raised, text=a.describe(lang)))
+    _render_events(live, lang)
 
 
 @st.fragment(run_every=1)
@@ -140,14 +293,15 @@ def _toggle_running() -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Bottleneck simulator", layout="wide")
+    st.markdown(f"<style>{STYLE}</style>", unsafe_allow_html=True)
     started = _sidebar()
     lang = _lang()
     st.title(tr(lang, "title"))
     st.caption(tr(lang, "caption"))
 
     if started is not None:
-        scenario, config, seed, speed = started
-        st.session_state.live = LiveSession(scenario, config, seed)
+        scenario, config, seed, speed, extras = started
+        st.session_state.live = LiveSession(scenario, config, seed, jitter=0.5, **extras)
         st.session_state.speed = speed
         st.session_state.running = True
         st.session_state.run_id = st.session_state.get("run_id", 0) + 1

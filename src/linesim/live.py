@@ -10,9 +10,10 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from linesim.backtest import Scenario
+from linesim.control import Controller, Kind, Proposal
 from linesim.domain.reading import Reading
 from linesim.forecast.alerts import Alert, AlertConfig, AlertEngine
-from linesim.sim.distributions import exponential
+from linesim.sim.distributions import exponential, jittered
 from linesim.sim.engine import Engine
 from linesim.sim.line import Line
 from linesim.sim.monitor import Monitor
@@ -59,17 +60,30 @@ class LiveSession:
     seed: int = 42
     readings: list[Reading] = field(default_factory=list)
     alerts: list[Alert] = field(default_factory=list)
+    # Live-only extras (all off by default, so a LiveSession still equals a plain backtest run):
+    jitter: float | None = None  # service time = mean +/- jitter (None: exponential)
+    respond: bool = False  # offer fixes for alerts and shake the line up now and then
+    retry_after: float = 30.0
+    calm_after: float = 60.0
 
     def __post_init__(self) -> None:
         sc = self.scenario
         rng = random.Random(self.seed)
         names = string.ascii_uppercase
-        stations = [(n, exponential(m, rng)) for n, m in zip(names, sc.means, strict=False)]
+        sampler = (lambda m: exponential(m, rng)) if self.jitter is None else (
+            lambda m: jittered(m, rng, self.jitter)
+        )
+        stations = [(n, sampler(m)) for n, m in zip(names, sc.means, strict=False)]
         self.line = Line(Engine(), exponential(sc.arrival, rng), stations, sc.buffer)
         if sc.slow is not None:
             slow_down(self.line, *sc.slow)
         self._alert_engine = AlertEngine(self.config)
         Monitor(self.line, sc.interval, self._on_reading).start()
+        self.controller: Controller | None = None
+        if self.respond:
+            self.controller = Controller(
+                self.line, self.config.threshold, self.seed, self.retry_after, self.calm_after
+            )
         self.line.start()
 
     def _on_reading(self, r: Reading) -> None:
@@ -77,6 +91,16 @@ class LiveSession:
         alert = self._alert_engine.feed(r)
         if alert is not None:
             self.alerts.append(alert)
+            if self.controller is not None:
+                self.controller.on_alert(alert)
+
+    @property
+    def proposals(self) -> list[Proposal]:
+        return self.controller.proposals if self.controller else []
+
+    def accept(self, station: str, kind: Kind) -> None:
+        assert self.controller is not None
+        self.controller.accept(station, kind)
 
     @property
     def now(self) -> float:

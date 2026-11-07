@@ -41,7 +41,8 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Türkçe/İngilizce arayüz ve uyarı metni (`i18n.py`, ADR-018)
 - [ ] Açılır liste simülasyon çalışırken açılmıyor: düzelt (ADR-018 açık sorun)
 - [ ] Dashboard iyileştirme: λ̂/μ̂ ve projeksiyon çizgisi, istasyon detayı, ekran görüntüsü
-- [ ] "What-if": hızı değiştir / operatör ekle, sonucu anında gör
+- [x] Çözüm önerisi ve uygulama: uyarıda rastgele 2 çözüm (hız artır, ek istasyon, öncekileri yavaşlat, depo), kullanıcı seçer, sorun bitince geri alınır; rastgele arıza ile darboğaz kayar; ürün başına süre farkı (`control.py`, ADR-020)
+- [ ] "What-if": hızı değiştir / operatör ekle, sonucu anında gör (kısmen ADR-020 ile karşılandı, gözden geçir)
 
 ## Faz 4 — Cilalama ve GitHub Yayını
 - [ ] README: problem, ekran görüntüleri/GIF, hızlı başlangıç

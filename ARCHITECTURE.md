@@ -196,6 +196,16 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Neden:* Dolu varsayılan süreler otomatik atamayı imkansız kılardı. Mantık `live.resolve_means` içinde, UI'sız ve testli; kendi `random.Random(seed)` akışını kullanır, simülasyonun rastgelelik akışına dokunmaz.
 - *Test:* 4 birim test + tarayıcıda (Playwright) boş/9/4 süre/uyuşmazlık/olmayan yavaşlama istasyonu doğrulandı.
 
+**ADR-020 — Çözüm önerisi, uygulama ve rastgele arızalar (`control.py`) (2026-11-07).**
+- *Akış:* Uyarı gelince istasyon için bir *episode* açılır ve 4 çözümden rastgele 2'si sunulur: hızı %20-60 artır, ek istasyon (C2, C'nin kuyruğunu paylaşır, çıkışı aynı sonraki istasyona verir), önceki istasyonları %10-30 yavaşlat, fazla ürünleri depoya aktar (aynı istasyona geri döner). Kullanıcı tıklar, simülasyon akmaya devam eder. Çözüm uygulanıp `retry_after` dk sonra sorun sürüyorsa yeni 2 çözüm sunulur; o episode'da uygulanmış çözüm tekrar sunulmaz. Kuyruk 3 dk üst üste eşiğin yarısının altında kalırsa (depoda bu sırada ürün çevrilmiyorsa) tüm çözümler geri alınır: hız, ek istasyon kapanır (tuttuğu ürünü bitirip), depo azar azar (dakikada 2) boşalır.
+- *Süre farkı:* `jittered(mean, ±0.5)` yalnız canlı oturumda; backtest/CLI üstel dağılımda kaldı, böylece ADR-015/016 sonuçları geçerli.
+- *Kayma:* sakin `calm_after` dk geçince seed'li rastgele bir istasyon 120-240 dk boyunca x2.5-3.5 yavaşlar; darboğaz hatta dolaşır.
+- *Tasarım:* tüm değişiklikler adlandırılmış çarpanlar (`Station.factors`, `Line.arrival_factors`) olarak yapılır, böylece her çözüm kendi anahtarıyla geri alınır. Kontrolcünün rastgeleliği simülasyonunkinden ayrı (`seed + 10_007`). `LiveSession(respond=False, jitter=None)` varsayılanı eskisiyle birebir aynı (testli).
+- *Varsayımlar (onay bekliyor):* (1) "arkasındaki istasyonlar" = kuyruğu besleyen *önceki* istasyonlar (aşağı akıştakileri yavaşlatmak kuyruğu büyütürdü). (2) "1 dk" tekrar süresi benzetim dakikası olarak ele alındı ve kullanıcı kararıyla `retry_after=30` yapıldı (10 dk gerçek zamanda ~1 sn: çözüm etki etmeden yeni pencere açılıyordu). (3) Hız artırma da sorun bitince geri alınır. (4) Ek istasyon, arızadan etkilenmez (yeni makine).
+- *Bilinen sınırlama:* Kalıcı yavaşlama (`--slow`, kenar çubuğundaki "yavaşlama") geçici çözümlerle giderilemez: çözümler geri alınınca yığılma yeniden başlar ve depo boşalamaz (tarayıcı testinde depo 101'e çıktı).
+- *Arayüz:* Sorunlu istasyon (sarı/kırmızı) CSS ile atar (kırmızı daha hızlı ve güçlü) ve köşesinde sarı üçgen ünlem taşır. Çözüm önerisi, başlık ve duraklat düğmesinin altında, hat şemasının üstünde pop-up tarzı bir pencerede (`st.container(key="fixwin")`, `sticky`, açılış animasyonu) çıkar. `st.dialog` (modal) denenmedi: sürekli yenilenen fragment içinde yeniden açılma/kapanma riski var. Streamlit metni yerinde günceller, eleman yeniden yaratılmaz, bu yüzden CSS animasyonu her saniyelik yenilemede kesintisiz sürer (tarayıcıda ölçüldü).
+- *Test:* 15 yeni test (motor: ek istasyon/depo ürün korunumu; denetleyici: öneri, kabul, tekrar, geri alma, arıza, determinizm). Tarayıcıda (Playwright) öneri kartı, tıklama, olay günlüğü, geri alma doğrulandı.
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
@@ -213,8 +223,9 @@ src/linesim/
   cli.py       # python -m linesim
   i18n.py      # TR/EN arayüz metinleri + uyarı cümlesi (rakamlardan üretilir)
   live.py      # LiveSession: adım adım ilerleyen simülasyon + renk durumu (UI'sız)
+  control.py   # Controller: çözüm önerisi/uygulama/geri alma + rastgele arıza (UI'sız)
   app.py       # Streamlit dashboard: python -m uv run streamlit run src/linesim/app.py
-tests/         # test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
+tests/         # test_control, test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
 examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```

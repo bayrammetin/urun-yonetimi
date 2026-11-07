@@ -39,3 +39,7 @@ class Buffer:
 
     def get(self) -> Item:
         return self._items.popleft()
+
+    def get_last(self) -> Item:
+        """Remove the newest item (used to divert the excess to a warehouse)."""
+        return self._items.pop()
