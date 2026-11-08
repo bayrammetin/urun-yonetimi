@@ -201,14 +201,21 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Süre farkı:* `jittered(mean, ±0.5)` yalnız canlı oturumda; backtest/CLI üstel dağılımda kaldı, böylece ADR-015/016 sonuçları geçerli.
 - *Kayma:* sakin `calm_after` dk geçince seed'li rastgele bir istasyon 120-240 dk boyunca x2.5-3.5 yavaşlar; darboğaz hatta dolaşır.
 - *Tasarım:* tüm değişiklikler adlandırılmış çarpanlar (`Station.factors`, `Line.arrival_factors`) olarak yapılır, böylece her çözüm kendi anahtarıyla geri alınır. Kontrolcünün rastgeleliği simülasyonunkinden ayrı (`seed + 10_007`). `LiveSession(respond=False, jitter=None)` varsayılanı eskisiyle birebir aynı (testli).
-- *Varsayımlar (onay bekliyor):* (1) "arkasındaki istasyonlar" = kuyruğu besleyen *önceki* istasyonlar (aşağı akıştakileri yavaşlatmak kuyruğu büyütürdü). (2) "1 dk" tekrar süresi benzetim dakikası olarak ele alındı ve kullanıcı kararıyla `retry_after=30` yapıldı (10 dk gerçek zamanda ~1 sn: çözüm etki etmeden yeni pencere açılıyordu). (3) Hız artırma da sorun bitince geri alınır. (4) Ek istasyon, arızadan etkilenmez (yeni makine).
-- *Bilinen sınırlama:* Kalıcı yavaşlama (`--slow`, kenar çubuğundaki "yavaşlama") geçici çözümlerle giderilemez: çözümler geri alınınca yığılma yeniden başlar ve depo boşalamaz (tarayıcı testinde depo 101'e çıktı).
+- *Varsayımlar (2026-11-09: kullanıcı "tüm adımları yap" dedi, bu üçlü olduğu gibi kabul edildi; itiraz edilirse geri açılır):* (1) "arkasındaki istasyonlar" = kuyruğu besleyen *önceki* istasyonlar (aşağı akıştakileri yavaşlatmak kuyruğu büyütürdü). (2) "1 dk" tekrar süresi benzetim dakikası olarak ele alındı ve kullanıcı kararıyla `retry_after=30` yapıldı (10 dk gerçek zamanda ~1 sn: çözüm etki etmeden yeni pencere açılıyordu). (3) Hız artırma da sorun bitince geri alınır. (4) Ek istasyon, arızadan etkilenmez (yeni makine).
+- *Bilinen sınırlama (ADR-021 ile hafifledi):* Kalıcı yavaşlama (bitiş süresi verilmezse) geçici çözümlerle giderilemez: çözümler geri alınınca yığılma yeniden başlar ve depo boşalamaz (tarayıcı testinde depo 101'e çıktı).
 - *Arayüz:* Sorunlu istasyon (sarı/kırmızı) CSS ile atar (kırmızı daha hızlı ve güçlü) ve köşesinde sarı üçgen ünlem taşır. Çözüm önerisi, başlık ve duraklat düğmesinin altında, hat şemasının üstünde pop-up tarzı bir pencerede (`st.container(key="fixwin")`, `sticky`, açılış animasyonu) çıkar. `st.dialog` (modal) denenmedi: sürekli yenilenen fragment içinde yeniden açılma/kapanma riski var. Streamlit metni yerinde günceller, eleman yeniden yaratılmaz, bu yüzden CSS animasyonu her saniyelik yenilemede kesintisiz sürer (tarayıcıda ölçüldü).
 - *Renk eşikleri (kullanıcı kararı, 2026-11-07):* istasyon rengi artık yalnız kuyruk uzunluğuna bağlı: 0-20 yeşil, 21-30 sarı, 31+ kırmızı (`live.station_status`, uyarı seviyesi 20 ve 1.5 katı). Sınırlı tamponda tamamen dolu istasyon her zaman kırmızı. Önceki "taze uyarı = sarı" kuralı kalktı: tahmini uyarı artık renk değil, çözüm penceresi ve uyarı paneli ile gösterilir.
 - *"Bir şey yapma":* penceredeki 3. seçenek. Öneriyi kapatır, sorun sürerse `retry_after` dk sonra yeni 2 seçenek gelir (hiç çözüm uygulanmamış episode'da da).
 - *Simülasyon beklemesi:* Çözüm önerisi çıktığı anda simülasyon durur (`LiveSession.advance(stop_on_proposal=True)` 1 dk'lık adımlarla ilerler, öneri görünce durur; arayüz öneri varken ilerletmez). Seçim (uygula veya "bir şey yapma") yapılınca kendiliğinden devam eder. Kullanıcının Duraklat düğmesinden bağımsızdır. Pencere düğmeleri açık/koyu temada okunsun diye arka plan ve yazı rengi açıkça verilir.
 - *Yeni uyarı oku:* uyarı panelinde yeni uyarının yanında 6 sn (gerçek zaman) yanıp sönen aşağı ok.
 - *Test:* 15 yeni test (motor: ek istasyon/depo ürün korunumu; denetleyici: öneri, kabul, tekrar, geri alma, arıza, determinizm). Tarayıcıda (Playwright) öneri kartı, tıklama, olay günlüğü, geri alma doğrulandı.
+
+**ADR-021 — Yavaşlamaya bitiş süresi, istasyon detayı ve what-if (2026-11-09).**
+- *Bitiş süresi:* `slow_down(line, station, at, factor, duration=None)`: `duration` verilirse istasyon `at + duration`'da eski hızına döner, verilmezse kalıcı. `Scenario.slow_for`, CLI `--slow-for`, kenar çubuğunda "Yavaşlama süresi" (varsayılan 120 dk). Seçenek B (varsayılanı kapat) reddedildi: senaryo kaybolurdu. Not: kısa yavaşlama (ör. 200 dk, x3) kuyruğu ~17'de bırakır, eşik 20'yi geçmez, bu yüzden uyarı çıkmaz; bu doğru davranıştır.
+- *İstasyon detayı:* `AlertEngine.estimates` son λ̂/μ̂'yı tutar; `LiveSession.estimate/projection/time_to_alarm/worst_station`; saf fonksiyon `project_queue` (ADR-010 akışkan modeli, 0 ile tampon kapasitesi arasında kırpılır). Kullanıcı boş bırakırsa en yoğun istasyon gösterilir. İstasyon seçici `st.segmented_control` (açılır liste değil: `run_every` yenilemesinde açık liste kapanıyor, ROADMAP'teki sorun).
+- *What-if:* kaydırıcı μ̂'yı (1 + x) ile çarpıp tahmini yeniden çizer ve alarma kalan süreyi gösterir. Simülasyonu değiştirmez; gerçek müdahale ADR-020 pencere önerileridir.
+- *Gözlem:* μ̂ kısa pencerede çok oynak (seed 7, C istasyonu: 0.025-0.213 arası), kartlardaki sayılar bu yüzden zıplayabilir. Bilinen EWMA sınırlaması (ADR-015/016).
+- *Test:* 11 yeni test (süreli yavaşlama, `project_queue`, canlı kestirim/projeksiyon/what-if, senaryo dosyaları + CLI). Tarayıcıda (Playwright) detay bölümü, istasyon seçici ve what-if kaydırıcısı doğrulandı.
 
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
@@ -226,6 +233,7 @@ src/linesim/
   report.py    # tablo + grafik
   cli.py       # python -m linesim
   i18n.py      # TR/EN arayüz metinleri + uyarı cümlesi (rakamlardan üretilir)
+  presets.py   # scenarios/*.json okuyucu
   live.py      # LiveSession: adım adım ilerleyen simülasyon + renk durumu (UI'sız)
   control.py   # Controller: çözüm önerisi/uygulama/geri alma + rastgele arıza (UI'sız)
   app.py       # Streamlit dashboard: python -m uv run streamlit run src/linesim/app.py

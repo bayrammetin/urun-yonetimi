@@ -5,6 +5,7 @@ Run:  python -m uv run streamlit run src/linesim/app.py
 
 import time
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -112,6 +113,9 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float, dict[str, object]] | 
     slow_factor = sb.number_input(
         tr(lang, "factor"), 0.1, 20.0, 3.0, 0.5, disabled=not slow_on, key="slow_factor"
     )
+    slow_for = sb.number_input(
+        tr(lang, "slow_for"), 1, 100_000, value=120, disabled=not slow_on, key="slow_for"
+    )
 
     sb.subheader(tr(lang, "alerts_speed"))
     horizon = sb.slider(tr(lang, "horizon"), 10, 120, 30, key="horizon")
@@ -145,7 +149,8 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float, dict[str, object]] | 
         sb.error(tr(lang, "err_station", station=slow[0], available=", ".join(available)))
         return None
     cap = int(capacity) if bounded else None
-    scenario = Scenario(parsed, float(arrival), buffer=cap, slow=slow)
+    scenario = Scenario(parsed, float(arrival), buffer=cap, slow=slow,
+                        slow_for=float(slow_for) if slow else None)
     extras: dict[str, object] = {
         "respond": respond, "retry_after": float(retry_after), "calm_after": float(calm_after),
     }
@@ -222,6 +227,64 @@ def _queue_frame(live: LiveSession, lang: Lang, window: float = 240.0) -> pd.Dat
     frame = pd.DataFrame(data)
     frame.index.name = tr(lang, "minute")
     return frame[frame.index >= live.now - window]
+
+
+def _detail_chart(
+    live: LiveSession, name: str, lang: Lang, speedup: float = 0.0, window: float = 120.0
+) -> alt.Chart:
+    """Measured queue (solid), forecast to the horizon (dashed) and the alarm level."""
+    hist, fore = tr(lang, "series_history"), tr(lang, "series_forecast")
+    minute, queue = tr(lang, "minute"), tr(lang, "queue_label")
+    rows = [(t, q, hist) for t, q in live.queue_history(name) if t >= live.now - window]
+    rows += [(t, q, fore) for t, q in live.projection(name)]
+    whatif = tr(lang, "series_whatif", pct=round(speedup * 100))
+    if speedup > 0:
+        rows += [(t, q, whatif) for t, q in live.projection(name, speedup)]
+    frame = pd.DataFrame(rows, columns=[minute, queue, "series"])
+    lines = alt.Chart(frame).mark_line().encode(
+        x=alt.X(minute, type="quantitative"),
+        y=alt.Y(queue, type="quantitative", scale=alt.Scale(zero=True), title=queue),
+        color=alt.Color(
+            "series:N",
+            scale=alt.Scale(domain=[hist, fore, whatif], range=["#4c78a8", "#e8833a", "#3a9d5d"]),
+            legend=alt.Legend(title=None, orient="bottom"),
+        ),
+        strokeDash=alt.condition(alt.datum.series == hist, alt.value([1, 0]), alt.value([6, 4])),
+    )
+    level = alt.Chart(pd.DataFrame({"y": [live.config.threshold]})).mark_rule(
+        color="#d9534f", strokeDash=[2, 3]
+    ).encode(y=alt.Y("y:Q", title=queue))
+    return (lines + level).properties(height=260)
+
+
+def _render_detail(live: LiveSession, lang: Lang) -> None:
+    st.subheader(tr(lang, "detail"))
+    picked = st.segmented_control(
+        tr(lang, "pick_station"), live.names, selection_mode="single", key="detail_station"
+    )
+    name = picked if picked in live.names else live.worst_station()
+    est = live.estimate(name)
+    if est is None or est.mu_hat is None:
+        st.caption(tr(lang, "detail_wait"))
+        return
+    eta = live.time_to_alarm(name)
+    if eta is None:
+        eta_text = tr(lang, "eta_none")
+    elif eta == 0:
+        eta_text = tr(lang, "eta_now")
+    else:
+        eta_text = tr(lang, "eta_min", n=eta)
+    speedup = st.slider(tr(lang, "whatif"), 0, 100, 0, 10, format="%d%%", key="whatif") / 100
+    cols = st.columns(4)
+    cols[0].metric(tr(lang, "lam_hat"), f"{est.lambda_hat:.3f}")
+    cols[1].metric(tr(lang, "mu_hat"), f"{est.mu_hat:.3f}")
+    cols[2].metric(tr(lang, "rho"), f"{est.lambda_hat / est.mu_hat:.2f}")
+    cols[3].metric(tr(lang, "eta"), eta_text)
+    if speedup > 0:
+        after = live.time_to_alarm(name, speedup)
+        st.caption(tr(lang, "whatif_result", pct=round(speedup * 100),
+                      eta=tr(lang, "eta_none") if after is None else tr(lang, "eta_min", n=after)))
+    st.altair_chart(_detail_chart(live, name, lang, speedup), width="stretch")
 
 
 def _accept(station: str, kind: Kind) -> None:
@@ -309,6 +372,8 @@ def _render(live: LiveSession) -> None:
     if live.readings:
         st.subheader(tr(lang, "queue_chart"))
         st.line_chart(_queue_frame(live, lang))
+    if live.readings:
+        _render_detail(live, lang)
     st.subheader(tr(lang, "alerts"))
     if not live.alerts:
         st.info(tr(lang, "no_alerts"))

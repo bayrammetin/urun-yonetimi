@@ -6,6 +6,7 @@ import string
 
 from linesim.backtest import Scenario, backtest, format_backtest, run_scenario
 from linesim.forecast.alerts import AlertConfig
+from linesim.presets import load_scenario
 from linesim.report import format_table, save_chart
 from linesim.sim.distributions import exponential
 from linesim.sim.engine import Engine
@@ -15,15 +16,19 @@ from linesim.sim.scenario import slow_down
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="linesim", description="Serial line bottleneck simulator")
-    p.add_argument("--means", type=float, nargs="+", required=True,
+    p.add_argument("--scenario", metavar="FILE.json",
+                   help="load a ready-made line (see scenarios/); other flags override it")
+    p.add_argument("--means", type=float, nargs="+",
                    help="mean service time of each station, in line order")
-    p.add_argument("--arrival", type=float, required=True, help="mean time between arrivals")
-    p.add_argument("--until", type=float, default=10_000, help="simulated duration")
+    p.add_argument("--arrival", type=float, help="mean time between arrivals")
+    p.add_argument("--until", type=float, default=None, help="simulated duration (default 10000)")
     p.add_argument("--buffer", type=int, default=None, help="buffer capacity (default: unbounded)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--plot", metavar="FILE.png", help="also save a chart")
     p.add_argument("--slow", nargs=3, metavar=("STATION", "AT", "FACTOR"),
                    help="from time AT, multiply STATION's service times by FACTOR")
+    p.add_argument("--slow-for", type=float, default=None, metavar="DURATION",
+                   help="the --slow slowdown ends after DURATION (default: permanent)")
     p.add_argument("--alerts", action="store_true",
                    help="monitor the run and print proactive congestion alerts")
     p.add_argument("--backtest", type=int, metavar="N",
@@ -41,7 +46,21 @@ def _parse_slow(raw: list[str] | None) -> tuple[str, float, float] | None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    base = load_scenario(args.scenario) if args.scenario else None
+    if base is not None:  # file values fill whatever the flags left out
+        args.means = args.means or base.means
+        args.arrival = args.arrival if args.arrival is not None else base.arrival
+        args.until = args.until if args.until is not None else base.until
+        args.buffer = args.buffer if args.buffer is not None else base.buffer
+        args.slow_for = args.slow_for if args.slow_for is not None else base.slow_for
+        if args.slow is None and base.slow is not None:
+            args.slow = [base.slow[0], str(base.slow[1]), str(base.slow[2])]
+    if not args.means or args.arrival is None:
+        parser.error("give --means and --arrival, or load a line with --scenario")
+    if args.until is None:
+        args.until = 10_000.0
     if len(args.means) > len(string.ascii_uppercase):
         raise SystemExit("at most 26 stations")
     slow = _parse_slow(args.slow)
@@ -51,7 +70,8 @@ def main(argv: list[str] | None = None) -> None:
             buffer_capacity=args.buffer, horizon=args.horizon,
             method=args.method, min_events=args.min_events,
         )
-        scenario = Scenario(args.means, args.arrival, args.until, args.buffer, slow)
+        scenario = Scenario(args.means, args.arrival, args.until, args.buffer, slow,
+                            slow_for=args.slow_for)
         if args.backtest:
             print(format_backtest(backtest(scenario, config, range(args.backtest)), args.horizon))
         else:
@@ -69,7 +89,7 @@ def main(argv: list[str] | None = None) -> None:
     ]
     line = Line(Engine(), exponential(args.arrival, rng), stations, args.buffer)
     if slow:
-        slow_down(line, *slow)
+        slow_down(line, *slow, duration=args.slow_for)
     stats = line.run(until=args.until)
 
     print(format_table(stats))

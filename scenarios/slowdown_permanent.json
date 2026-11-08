@@ -1,0 +1,7 @@
+{
+  "description": "Station C becomes 3x slower at minute 500 and never recovers.",
+  "means": [4, 5, 4, 3, 4],
+  "arrival": 6,
+  "until": 2000,
+  "slow": {"station": "C", "at": 500, "factor": 3}
+}

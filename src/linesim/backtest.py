@@ -33,6 +33,7 @@ class Scenario:
     buffer: int | None = None
     slow: tuple[str, float, float] | None = None  # (station, at, factor)
     interval: float = 1.0
+    slow_for: float | None = None  # slowdown length; None = permanent
 
 
 @dataclass
@@ -48,7 +49,7 @@ def run_scenario(sc: Scenario, config: AlertConfig, seed: int) -> RunResult:
     stations = [(name, exponential(m, rng)) for name, m in zip(names, sc.means, strict=False)]
     line = Line(Engine(), exponential(sc.arrival, rng), stations, sc.buffer)
     if sc.slow is not None:
-        slow_down(line, *sc.slow)
+        slow_down(line, *sc.slow, duration=sc.slow_for)
     engine = AlertEngine(config)
     result = RunResult()
 

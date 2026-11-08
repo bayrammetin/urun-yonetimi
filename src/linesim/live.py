@@ -13,6 +13,8 @@ from linesim.backtest import Scenario
 from linesim.control import Controller, Kind, Proposal
 from linesim.domain.reading import Reading
 from linesim.forecast.alerts import Alert, AlertConfig, AlertEngine
+from linesim.forecast.estimator import Estimate
+from linesim.forecast.projection import project_queue, time_to_threshold
 from linesim.sim.distributions import exponential, jittered
 from linesim.sim.engine import Engine
 from linesim.sim.line import Line
@@ -78,7 +80,7 @@ class LiveSession:
         stations = [(n, sampler(m)) for n, m in zip(names, sc.means, strict=False)]
         self.line = Line(Engine(), exponential(sc.arrival, rng), stations, sc.buffer)
         if sc.slow is not None:
-            slow_down(self.line, *sc.slow)
+            slow_down(self.line, *sc.slow, duration=sc.slow_for)
         self._alert_engine = AlertEngine(self.config)
         Monitor(self.line, sc.interval, self._on_reading).start()
         self.controller: Controller | None = None
@@ -144,3 +146,35 @@ class LiveSession:
 
     def queue_history(self, station: str) -> list[tuple[float, int]]:
         return [(r.t, r.queue_len) for r in self.readings if r.station == station]
+
+    def estimate(self, station: str) -> Estimate | None:
+        """Latest lambda-hat / mu-hat for the station (None before its first reading)."""
+        return self._alert_engine.estimates.get(station)
+
+    def projection(self, station: str, speedup: float = 0.0) -> list[tuple[float, float]]:
+        """Forecast points (absolute time, queue) from now to the horizon; [] if mu is unknown.
+
+        `speedup` is a what-if: the forecast if the station worked that fraction faster
+        (0.3 = 30% higher service rate). It only redraws the trend; the simulation is untouched.
+        """
+        est = self.estimate(station)
+        if est is None or est.mu_hat is None:
+            return []
+        points = project_queue(
+            est.queue_len, est.lambda_hat, est.mu_hat * (1 + speedup), self.config.horizon,
+            self.config.buffer_capacity,
+        )
+        return [(est.t + dt, q) for dt, q in points]
+
+    def time_to_alarm(self, station: str, speedup: float = 0.0) -> float | None:
+        """Minutes until the alarm level is reached on the current trend (None: never)."""
+        est = self.estimate(station)
+        if est is None or est.mu_hat is None:
+            return None
+        return time_to_threshold(
+            est.queue_len, self.config.threshold, est.lambda_hat, est.mu_hat * (1 + speedup)
+        )
+
+    def worst_station(self) -> str:
+        """The station with the longest queue right now (first one on ties)."""
+        return max(self.names, key=lambda n: (self.queue_history(n) or [(0, 0)])[-1][1])

@@ -71,3 +71,35 @@ def test_resolve_means_blank_count_picks_four_to_six() -> None:
 def test_resolve_means_uses_requested_count_and_is_deterministic() -> None:
     a = resolve_means(None, 9, 5)
     assert len(a) == 9 and a == resolve_means(None, 9, 5)
+
+
+def test_estimate_and_projection_track_the_slowed_station():
+    live = LiveSession(SC, CFG, seed=7)
+    assert live.estimate("C") is None and live.projection("C") == []
+    live.advance(1100)
+    est = live.estimate("C")
+    assert est is not None and est.mu_hat is not None
+    points = live.projection("C")
+    assert points[0] == (est.t, est.queue_len)
+    assert points[-1][0] == est.t + CFG.horizon
+    # the forecast is exactly the fluid trend of the estimates shown on the dashboard
+    want = max(0.0, est.queue_len + (est.lambda_hat - est.mu_hat) * CFG.horizon)
+    assert points[-1][1] == pytest.approx(want)
+    assert live.time_to_alarm("C") == 0.0  # queue is already past the alarm level
+    assert live.worst_station() == "C"
+
+
+def test_time_to_alarm_is_none_when_nothing_is_expected():
+    live = LiveSession(Scenario([4, 5, 4, 3, 4], arrival=6), CFG, seed=7)
+    live.advance(100)
+    assert live.time_to_alarm("D") is None
+
+
+def test_what_if_speedup_flattens_the_forecast():
+    live = LiveSession(SC, CFG, seed=7)
+    live.advance(1100)
+    base, faster = live.projection("C"), live.projection("C", speedup=1.0)
+    assert faster[0] == base[0]  # same starting point
+    assert faster[-1][1] < base[-1][1]  # doubling mu bends the trend down
+    assert live.projection("C", speedup=0.0) == base  # default changes nothing
+    assert live.time_to_alarm("C", speedup=1.0) == 0.0  # already past the level, speed-up or not

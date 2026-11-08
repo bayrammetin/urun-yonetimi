@@ -40,17 +40,17 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Dashboard ilk dilim: hat şeması, istasyon renkleri, kuyruk grafiği, uyarı paneli (`app.py`)
 - [x] Türkçe/İngilizce arayüz ve uyarı metni (`i18n.py`, ADR-018)
 - [ ] (Ertelendi, göze batmıyor) Açılır liste simülasyon çalışırken açılmıyor (ADR-018 açık sorun). Belirti: `Language / Dil` listesine tıklayınca liste açılmıyor (öğe sayısı 0), duraklatınca açılıyor (2); tüm kenar çubuğu açılır listelerini etkiliyor. Şüphe: `st.fragment(run_every=1)` yenilemesi. Ama kenar çubuğu fragment dışında, yani sebep başka olabilir. Rahatsız eder hale gelirse: önce `run_every=None` ile deney (liste açılıyorsa suçlu fragment), sonra yenileme sıklığı veya kenar çubuğu etkileşiminde otomatik duraklatma. `st.radio` seçeneği reddedildi (çok dil olursa uzar). Geçici çözüm: dili değiştirmeden önce Duraklat'a bas.
-- [ ] Dashboard iyileştirme: λ̂/μ̂ ve projeksiyon çizgisi, istasyon detayı, ekran görüntüsü
+- [x] Dashboard iyileştirme: istasyon detayı (λ̂, μ̂, ρ, alarma kalan süre), ölçülen + tahmin çizgisi, alarm seviyesi (`LiveSession.estimate/projection`, ADR-021)
 - [x] Renkler kuyruğa göre (0-20 yeşil, 21-30 sarı, 31+ kırmızı), üçüncü seçenek "Bir şey yapma", yeni uyarıda yanıp sönen ok, öneri çıkınca simülasyon seçime kadar bekler (ADR-020)
-- [ ] Kalıcı yavaşlama (`slow`) geçici çözümlerle düzelmiyor: bitiş süresi ekle veya varsayılanı kapat (karar bekliyor)
+- [x] Kalıcı yavaşlama: isteğe bağlı bitiş süresi (`slow_down(..., duration)`, `--slow-for`, kenar çubuğunda "Yavaşlama süresi", varsayılan 120 dk; ADR-021)
 - [x] Çözüm önerisi ve uygulama: uyarıda rastgele 2 çözüm (hız artır, ek istasyon, öncekileri yavaşlat, depo), kullanıcı seçer, sorun bitince geri alınır; rastgele arıza ile darboğaz kayar; ürün başına süre farkı (`control.py`, ADR-020)
-- [ ] "What-if": hızı değiştir / operatör ekle, sonucu anında gör (kısmen ADR-020 ile karşılandı, gözden geçir)
+- [x] "What-if": detay bölümünde hız artırma kaydırıcısı, tahmin çizgisi ve alarma kalan süre anında yeniden hesaplanır (simülasyona dokunmaz; ADR-021). Operatör ekleme ADR-020 önerilerinde (ek istasyon)
 
 ## Faz 4 — Cilalama ve GitHub Yayını
-- [ ] README: problem, ekran görüntüleri/GIF, hızlı başlangıç
-- [ ] Docker / tek komutla çalıştırma
-- [ ] Örnek senaryolar (hazır hat konfigürasyonları)
-- [ ] CI (test + lint), katkı rehberi
+- [x] README: problem, ekran görüntüsü, hızlı başlangıç (GIF yok)
+- [-] Docker: kapsam dışı bırakıldı (kullanıcı kararı, 2026-11-09)
+- [x] Örnek senaryolar: `scenarios/*.json` + `--scenario` (`presets.py`)
+- [~] CI (`.github/workflows/ci.yml`: ruff + pytest) ve `CONTRIBUTING.md` yazıldı; GitHub'a push edilince ilk çalışması izlenecek
 - [ ] Demo videosu veya canlı demo
 
 ## Fikir Havuzu (şimdilik kapsam dışı)

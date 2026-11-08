@@ -148,3 +148,16 @@ def test_reliability_gate_blocks_alerts_with_too_little_evidence() -> None:
     closed_gate = AlertEngine(AlertConfig(warmup=1, confirm=1, alpha=1.0, min_events=50))
     assert open_gate.feed(danger) is not None
     assert closed_gate.feed(danger) is None
+
+
+def test_project_queue_follows_the_trend_and_clamps() -> None:
+    from linesim.forecast.projection import project_queue
+
+    rising = project_queue(10, lam=1.0, mu=0.5, horizon=4)
+    assert rising == [(0, 10), (1, 10.5), (2, 11), (3, 11.5), (4, 12)]
+    draining = project_queue(2, lam=0.5, mu=1.0, horizon=10)
+    assert draining[-1] == (10, 0)  # never below zero
+    capped = project_queue(8, lam=2.0, mu=0.5, horizon=10, capacity=10)
+    assert max(q for _, q in capped) == 10  # never above the buffer
+    with pytest.raises(ValueError):
+        project_queue(1, 1, 1, horizon=0)

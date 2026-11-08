@@ -71,6 +71,7 @@ class AlertEngine:
         self._calm: dict[str, int] = {}
         self._risky_run: dict[str, int] = {}
         self._rng = random.Random(self.config.seed)
+        self.estimates: dict[str, Estimate] = {}  # latest estimate per station
 
     def _assess(self, est: Estimate) -> tuple[bool, float | None, float | None]:
         """Returns (risky, eta, probability) for the configured method."""
@@ -95,6 +96,7 @@ class AlertEngine:
     def feed(self, reading: Reading) -> Alert | None:
         cfg = self.config
         est = self.estimator.update(reading)
+        self.estimates[reading.station] = est
         if est.mu_hat is None or est.mu_hat <= 0 or est.n_readings < cfg.warmup:
             return None
         risky, eta, prob = self._assess(est)

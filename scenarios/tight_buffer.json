@@ -1,0 +1,7 @@
+{
+  "description": "Slow station D with a small shared buffer: blocking and starvation show up.",
+  "means": [4, 5, 8, 3, 4],
+  "arrival": 6,
+  "buffer": 5,
+  "until": 2000
+}

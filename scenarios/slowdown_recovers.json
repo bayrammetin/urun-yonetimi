@@ -1,0 +1,7 @@
+{
+  "description": "Station C is 3x slower for 400 minutes (a long breakdown), then recovers.",
+  "means": [4, 5, 4, 3, 4],
+  "arrival": 6,
+  "until": 2000,
+  "slow": {"station": "C", "at": 500, "factor": 3, "duration": 400}
+}

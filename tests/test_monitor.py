@@ -66,3 +66,19 @@ def test_slow_down_rejects_bad_input() -> None:
         slow_down(line, "Z", at=1, factor=2)
     with pytest.raises(ValueError):
         slow_down(line, "A", at=1, factor=0)
+
+
+def test_slow_down_with_duration_recovers() -> None:
+    line = Line(Engine(), constant(10), [("A", constant(2))])
+    slow_down(line, "A", at=30, factor=3, duration=30)
+    readings = collect(line, interval=10, until=120)
+    during = [r for r in readings if 50 <= r.t <= 60]
+    after = [r for r in readings if r.t >= 100]
+    assert any(r.busy_time == pytest.approx(6) for r in during)
+    assert all(r.busy_time <= 2 for r in after)
+
+
+def test_slow_down_rejects_bad_duration() -> None:
+    line = Line(Engine(), constant(1), [("A", constant(1))])
+    with pytest.raises(ValueError):
+        slow_down(line, "A", at=1, factor=2, duration=0)

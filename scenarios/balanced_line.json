@@ -1,0 +1,6 @@
+{
+  "description": "Healthy 5-station line, no disturbance. Nothing should alarm.",
+  "means": [4, 5, 4, 3, 4],
+  "arrival": 6,
+  "until": 2000
+}
