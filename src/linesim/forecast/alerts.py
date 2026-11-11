@@ -32,6 +32,11 @@ class AlertConfig:
     mc_paths: int = 200
     mc_uncertainty: bool = False  # also sample lambda/mu from their estimation uncertainty
     seed: int = 0  # Monte Carlo draws are reproducible
+    # Second, fast detector (ADR-022). The slow alpha is quiet but misses sudden jumps. The
+    # fast one (None = off) reacts sooner, so it only counts once the queue has already
+    # filled to `fast_queue_fraction` of the alarm level: noise alone cannot trigger it.
+    fast_alpha: float | None = 0.2
+    fast_queue_fraction: float = 0.7
     confirm: int = 5  # consecutive risky readings required before alarming (debounce)
     rearm: int = 5  # consecutive calm readings before the same station may alarm again
 
@@ -67,11 +72,27 @@ class AlertEngine:
     def __init__(self, config: AlertConfig | None = None) -> None:
         self.config = config or AlertConfig()
         self.estimator = Estimator(alpha=self.config.alpha)
+        fast = self.config.fast_alpha
+        self._fast = Estimator(alpha=fast) if fast is not None else None
         self._active: set[str] = set()  # stations currently alarming (no repeats)
         self._calm: dict[str, int] = {}
         self._risky_run: dict[str, int] = {}
         self._rng = random.Random(self.config.seed)
         self.estimates: dict[str, Estimate] = {}  # latest estimate per station
+
+    def _fast_risky(self, reading: Reading) -> tuple[Estimate, float] | None:
+        """The fast detector's verdict: its estimate and eta, or None when it stays quiet."""
+        cfg = self.config
+        assert self._fast is not None
+        est = self._fast.update(reading)
+        if est.mu_hat is None or est.mu_hat <= 0 or est.n_readings < cfg.warmup:
+            return None
+        if est.queue_len < cfg.fast_queue_fraction * cfg.threshold:
+            return None
+        if min(est.arrivals_eff, est.completions_eff) < cfg.min_events:
+            return None  # same reliability gate as the slow detector
+        eta = time_to_threshold(est.queue_len, cfg.threshold, est.lambda_hat, est.mu_hat)
+        return (est, eta) if eta is not None and eta <= cfg.horizon else None
 
     def _assess(self, est: Estimate) -> tuple[bool, float | None, float | None]:
         """Returns (risky, eta, probability) for the configured method."""
@@ -97,9 +118,12 @@ class AlertEngine:
         cfg = self.config
         est = self.estimator.update(reading)
         self.estimates[reading.station] = est
+        fast = self._fast_risky(reading) if self._fast is not None else None
         if est.mu_hat is None or est.mu_hat <= 0 or est.n_readings < cfg.warmup:
             return None
         risky, eta, prob = self._assess(est)
+        if fast is not None and not risky:
+            est, eta, risky = fast[0], fast[1], True
 
         name = reading.station
         self._risky_run[name] = self._risky_run.get(name, 0) + 1 if risky else 0

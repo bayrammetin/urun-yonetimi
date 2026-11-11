@@ -30,7 +30,7 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Yanlış alarmın kaynağını bul: oracle MC kalibrasyonu + yakın ıska sınıfı → kaynak kestirim gürültüsü (ADR-014)
 - [x] α=0.05'e çekildi, ön uyarı yeniden ölçüldü (ADR-015): saf yanlış alarm %0-3, kaçırma %7-22
 - [x] 200 seed ile doğrulandı (ADR-015): kaçırma artışı (+7…+10 puan) ve yanlış alarm düşüşü (−14…−39 puan) gerçek
-- [ ] (Ertelendi, Faz 3 sonrası) Kaçırmayı düşür: hızlı ikinci dedektör, μ̂ yanlılığı, MC kalibrasyonunu α=0.05'te tekrarla
+- [x] Kaçırmayı düşür: hızlı ikinci dedektör (α=0.2, kuyruk ≥ %70 koşuluyla); yeni 200 seed'de kaçırma %11-16'ya indi, saf yanlış alarm aynı (ADR-022). μ̂ yanlılığı ve MC kalibrasyonu yapılmadı
 
 **Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ✅ Medyan ön uyarı 12-14 dk, saf yanlış alarm %2-5, kaçırma %17-24 (200 seed, ADR-015). Bilinen sınırlama: ani sıçramalar yavaş kestirimle kaçabiliyor (ADR-016).
 
@@ -39,7 +39,7 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] Gerçek zamanlı akış: Streamlit içinde adım adım, `LiveSession` (ADR-017; WebSocket/SSE gerekmedi)
 - [x] Dashboard ilk dilim: hat şeması, istasyon renkleri, kuyruk grafiği, uyarı paneli (`app.py`)
 - [x] Türkçe/İngilizce arayüz ve uyarı metni (`i18n.py`, ADR-018)
-- [ ] (Ertelendi, göze batmıyor) Açılır liste simülasyon çalışırken açılmıyor (ADR-018 açık sorun). Belirti: `Language / Dil` listesine tıklayınca liste açılmıyor (öğe sayısı 0), duraklatınca açılıyor (2); tüm kenar çubuğu açılır listelerini etkiliyor. Şüphe: `st.fragment(run_every=1)` yenilemesi. Ama kenar çubuğu fragment dışında, yani sebep başka olabilir. Rahatsız eder hale gelirse: önce `run_every=None` ile deney (liste açılıyorsa suçlu fragment), sonra yenileme sıklığı veya kenar çubuğu etkileşiminde otomatik duraklatma. `st.radio` seçeneği reddedildi (çok dil olursa uzar). Geçici çözüm: dili değiştirmeden önce Duraklat'a bas.
+- [x] Açılır liste simülasyon çalışırken açılmıyor: kök neden fragment değil, ilk tıklamada baseweb listesinin hemen kapanması; dil seçicisi `st.segmented_control` oldu (ADR-022)
 - [x] Dashboard iyileştirme: istasyon detayı (λ̂, μ̂, ρ, alarma kalan süre), ölçülen + tahmin çizgisi, alarm seviyesi (`LiveSession.estimate/projection`, ADR-021)
 - [x] Renkler kuyruğa göre (0-20 yeşil, 21-30 sarı, 31+ kırmızı), üçüncü seçenek "Bir şey yapma", yeni uyarıda yanıp sönen ok, öneri çıkınca simülasyon seçime kadar bekler (ADR-020)
 - [x] Kalıcı yavaşlama: isteğe bağlı bitiş süresi (`slow_down(..., duration)`, `--slow-for`, kenar çubuğunda "Yavaşlama süresi", varsayılan 120 dk; ADR-021)

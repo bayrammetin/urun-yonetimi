@@ -76,7 +76,7 @@ STYLE = """
 
 
 def _lang() -> Lang:
-    return st.session_state.get("lang", DEFAULT_LANG)
+    return st.session_state.get("lang") or DEFAULT_LANG  # None: the user deselected both
 
 
 def _sidebar() -> tuple[Scenario, AlertConfig, int, float, dict[str, object]] | None:
@@ -86,8 +86,10 @@ def _sidebar() -> tuple[Scenario, AlertConfig, int, float, dict[str, object]] | 
     switching language would reset all the values.
     """
     sb = st.sidebar
-    sb.selectbox(
-        "Language / Dil", list(LANGUAGES), index=list(LANGUAGES).index(DEFAULT_LANG),
+    # Not a dropdown: once the simulation runs, the first click on a baseweb dropdown opens and
+    # at once closes it again (measured, ADR-022). Two buttons have no popover to lose.
+    sb.segmented_control(
+        "Language / Dil", list(LANGUAGES), default=DEFAULT_LANG, selection_mode="single",
         format_func=LANGUAGES.get, key="lang",
     )
     lang = _lang()

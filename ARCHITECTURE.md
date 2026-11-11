@@ -238,6 +238,12 @@ src/linesim/
   control.py   # Controller: çözüm önerisi/uygulama/geri alma + rastgele arıza (UI'sız)
   app.py       # Streamlit dashboard: python -m uv run streamlit run src/linesim/app.py
 tests/         # test_control, test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
-examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py
+examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py, fast_detector.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```
+
+**ADR-022 — Hızlı ikinci dedektör (kaçırmayı düşürme) ve dil seçicisi (2026-11-11, kullanıcının "ertelenen 2 işi yap" talimatı).**
+- *Kaçırma:* `AlertConfig.fast_alpha=0.2` ikinci bir `Estimator` çalıştırır; yalnızca yavaş dedektör (α=0.05) sessizken devreye girer. Gürültü yüzünden yanlış alarmı geri getirmesin diye kuyruk zaten alarm seviyesinin `fast_queue_fraction=0.7`'sine ulaşmış olmalı, aynı `min_events` kapısı ve `confirm` debounce'u geçerli. Alarm hızlı dedektörden geliyorsa uyarıdaki λ̂/μ̂ da hızlı kestirimdir (metin tutarlı kalır).
+- *Ölçüm* (`examples/fast_detector.py`; hat 4 5 4 3 4, varış 6, C istasyonu t=500'de yavaşlıyor; 100 seed'le ayar seçildi, **seçimde kullanılmayan 200 yeni seed'le** doğrulandı): kaçırma C×2 %26→16, C×3 %14→11, C×5 %17→13, yavaşlamasız %23→15; saf yanlış alarm değişmedi (%1-7); medyan ön uyarı 12-14 → 14-16 dk; alarm sayısı ~%25 arttı (kalan tekrarlar rearm ile sınırlı). Kuyruk eşiği düşük tutulunca (0.3-0.5) saf yanlış alarm %10-24'e fırlıyor: eşik 0.7 ödünleşimin dengesi.
+- *Hâlâ kalan:* Kaçırma sıfır değil (%11-16): kuyruk 0.7×seviyenin altındayken ufka giren ani sıçramalar. Daha fazlası ancak yanlış alarm pahasına.
+- *Dil seçicisi:* Kenar çubuğundaki açılır liste `st.segmented_control` ile değiştirildi. Kök neden fragment değildi (ADR-018 şüphesi yanlış): Başlat'tan sonra ilk tıklamada baseweb listesi 16 ms içinde açılıp kapanıyor (odak taşınınca açılıp tıklama geri kapatıyor); duraklatınca da aynı, ikinci tıklamada açılıyor. Odağı JS ile bırakmak işe yaramadı. İki dil için buton seçici popover içermediği için sorunsuz; iki dilden fazlası gelirse yeniden değerlendirilir. Boş seçim (iki kez tıklama) varsayılan dile döner.

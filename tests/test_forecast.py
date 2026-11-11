@@ -161,3 +161,36 @@ def test_project_queue_follows_the_trend_and_clamps() -> None:
     assert max(q for _, q in capped) == 10  # never above the buffer
     with pytest.raises(ValueError):
         project_queue(1, 1, 1, horizon=0)
+
+
+# --- fast second detector (ADR-022) -----------------------------------------------------
+
+
+def _calm_then_surge(config: AlertConfig, surge_queue: int) -> Alert | None:
+    """A long calm stretch (lambda 1 < mu 2), then a sudden jump in arrivals."""
+    engine = AlertEngine(config)
+    for t in range(1, 41):
+        assert engine.feed(reading(t, 0, arrivals=1, completions=1, busy=0.5)) is None
+    alert = None
+    for t in range(41, 46):
+        alert = alert or engine.feed(reading(t, surge_queue, arrivals=3, completions=1, busy=1.0))
+    return alert
+
+
+def test_fast_detector_catches_a_sudden_jump_the_slow_one_misses() -> None:
+    base = dict(alpha=0.01, confirm=1, warmup=5)
+    assert _calm_then_surge(AlertConfig(**base, fast_alpha=None), surge_queue=15) is None
+    alert = _calm_then_surge(AlertConfig(**base, fast_alpha=0.5), surge_queue=15)
+    assert alert is not None and alert.station == "C"
+    assert alert.estimate.lambda_hat > 1.5  # the alert carries the fast estimate it used
+
+
+def test_fast_detector_ignores_a_queue_that_is_still_mostly_empty() -> None:
+    # Same surge in arrivals, but the queue is at 5 (< 0.7 * 20): noise guard keeps it quiet.
+    cfg = AlertConfig(alpha=0.01, confirm=1, warmup=5, fast_alpha=0.5)
+    assert _calm_then_surge(cfg, surge_queue=5) is None
+
+
+def test_fast_detector_respects_the_reliability_gate() -> None:
+    cfg = AlertConfig(alpha=0.01, confirm=1, warmup=5, fast_alpha=0.5, min_events=500)
+    assert _calm_then_surge(cfg, surge_queue=15) is None

@@ -20,6 +20,7 @@ Requires Python ≥ 3.11 and [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync
 uv run streamlit run src/linesim/app.py      # dashboard
+# Windows shortcut for the dashboard: double-click run.bat
 uv run python -m linesim --scenario scenarios/slowdown_recovers.json --alerts   # CLI
 ```
 
@@ -34,7 +35,7 @@ uv run python -m linesim --scenario scenarios/slowdown_recovers.json --alerts   
 | `app.py` | Streamlit dashboard. |
 
 Measured on the backtest scenarios: pure false alarms 2–5 %, median warning 12–14 min ahead,
-17–24 % of overloads missed (a known limitation of the noisy μ̂ estimate, see `ARCHITECTURE.md`).
+11–16 % of overloads missed (a slow and a fast detector run side by side, see `ARCHITECTURE.md`).
 The forecast code only sees `Reading` objects, never the simulator, so it can later be fed by
 real sensors.
 
