@@ -6,6 +6,7 @@ alerts, colors) lives here so it can be tested without any UI.
 
 import random
 import string
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -71,6 +72,8 @@ class LiveSession:
     calm_after: float = 60.0
 
     def __post_init__(self) -> None:
+        # Same readings, grouped by station: the dashboard asks for these on every redraw.
+        self._by_station: dict[str, list[Reading]] = {}
         sc = self.scenario
         rng = random.Random(self.seed)
         names = string.ascii_uppercase
@@ -92,6 +95,7 @@ class LiveSession:
 
     def _on_reading(self, r: Reading) -> None:
         self.readings.append(r)
+        self._by_station.setdefault(r.station, []).append(r)
         alert = self._alert_engine.feed(r)
         if alert is not None:
             self.alerts.append(alert)
@@ -139,13 +143,23 @@ class LiveSession:
         return next((a for a in reversed(self.alerts) if a.station == station), None)
 
     def status(self, station: str) -> Status:
-        last = next((r for r in reversed(self.readings) if r.station == station), None)
-        if last is None:
+        if not self._by_station.get(station):
             return "green"
-        return station_status(last.queue_len, self.config.threshold, self.config.buffer_capacity)
+        return station_status(
+            self.queue_now(station), self.config.threshold, self.config.buffer_capacity
+        )
 
-    def queue_history(self, station: str) -> list[tuple[float, int]]:
-        return [(r.t, r.queue_len) for r in self.readings if r.station == station]
+    def queue_now(self, station: str) -> int:
+        """Queue length at the last reading (0 before the first one)."""
+        readings = self._by_station.get(station)
+        return readings[-1].queue_len if readings else 0
+
+    def queue_history(self, station: str, since: float = 0.0) -> list[tuple[float, int]]:
+        """(time, queue) points from `since` on. Readings are in time order, so a recent
+        window costs the same however long the run is."""
+        readings = self._by_station.get(station, [])
+        start = bisect_left(readings, since, key=lambda r: r.t)
+        return [(r.t, r.queue_len) for r in readings[start:]]
 
     def estimate(self, station: str) -> Estimate | None:
         """Latest lambda-hat / mu-hat for the station (None before its first reading)."""
@@ -177,4 +191,4 @@ class LiveSession:
 
     def worst_station(self) -> str:
         """The station with the longest queue right now (first one on ties)."""
-        return max(self.names, key=lambda n: (self.queue_history(n) or [(0, 0)])[-1][1])
+        return max(self.names, key=self.queue_now)

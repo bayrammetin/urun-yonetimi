@@ -9,6 +9,7 @@ from linesim.live import LiveSession
 from linesim.sim.distributions import constant, jittered
 from linesim.sim.engine import Engine
 from linesim.sim.line import Line
+from linesim.sim.scenario import slow_down
 
 SC = Scenario([4, 5, 4, 3, 4], arrival=6, slow=("C", 300, 3))
 
@@ -236,3 +237,13 @@ def test_advance_can_stop_at_the_moment_fixes_are_offered() -> None:
     s.decline("C")
     s.advance(5, stop_on_proposal=True)
     assert s.now == stopped_at + 5
+
+
+def test_helper_does_not_inherit_the_slowdown() -> None:
+    line = Line(Engine(), lambda: 2.0, [("A", lambda: 4.0)])
+    slow_down(line, "A", at=10, factor=3)
+    line.start()
+    line.engine.run(until=50)
+    helper = line.add_helper("A")
+    line.engine.run(until=170)  # 120 minutes with a full queue
+    assert helper.completed == 30  # 4 minutes each, not 12

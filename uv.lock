@@ -694,6 +694,11 @@ dependencies = [
     { name = "streamlit" },
 ]
 
+[package.optional-dependencies]
+plot = [
+    { name = "matplotlib" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "matplotlib" },
@@ -702,7 +707,11 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "streamlit", specifier = ">=1.67.0" }]
+requires-dist = [
+    { name = "matplotlib", marker = "extra == 'plot'", specifier = ">=3.11.2" },
+    { name = "streamlit", specifier = ">=1.67.0" },
+]
+provides-extras = ["plot"]
 
 [package.metadata.requires-dev]
 dev = [

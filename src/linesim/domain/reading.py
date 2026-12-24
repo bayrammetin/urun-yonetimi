@@ -1,7 +1,7 @@
 """A measurement of one station over one observation window.
 
 This is the only thing the forecast code ever sees. It carries no reference to the
-simulator, so the same forecasting works on real sensor data later.
+simulator, so the forecast cannot peek at the true rates: it has to estimate them.
 """
 
 from dataclasses import dataclass

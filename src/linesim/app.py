@@ -208,10 +208,9 @@ def _line_diagram(live: LiveSession, lang: Lang) -> str:
     columns = []
     for name in live.names:
         status = live.status(name)
-        last = live.queue_history(name)[-1][1] if live.readings else 0
         columns.append(
             "<div>"
-            + _station_box(name, status, last, lang)
+            + _station_box(name, status, live.queue_now(name), lang)
             + _helper_box(live, name, lang)
             + _warehouse_note(live, name, lang)
             + "</div>"
@@ -225,10 +224,10 @@ def _line_diagram(live: LiveSession, lang: Lang) -> str:
 
 
 def _queue_frame(live: LiveSession, lang: Lang, window: float = 240.0) -> pd.DataFrame:
-    data = {n: dict(live.queue_history(n)) for n in live.names}
+    data = {n: dict(live.queue_history(n, live.now - window)) for n in live.names}
     frame = pd.DataFrame(data)
     frame.index.name = tr(lang, "minute")
-    return frame[frame.index >= live.now - window]
+    return frame
 
 
 def _detail_chart(
@@ -237,7 +236,7 @@ def _detail_chart(
     """Measured queue (solid), forecast to the horizon (dashed) and the alarm level."""
     hist, fore = tr(lang, "series_history"), tr(lang, "series_forecast")
     minute, queue = tr(lang, "minute"), tr(lang, "queue_label")
-    rows = [(t, q, hist) for t, q in live.queue_history(name) if t >= live.now - window]
+    rows = [(t, q, hist) for t, q in live.queue_history(name, live.now - window)]
     rows += [(t, q, fore) for t, q in live.projection(name)]
     whatif = tr(lang, "series_whatif", pct=round(speedup * 100))
     if speedup > 0:

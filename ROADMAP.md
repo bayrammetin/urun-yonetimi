@@ -34,8 +34,8 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 
 **Çıkış kriteri:** Simüle edilen hatta, yığılmadan en az N dk önce doğru uyarı verilir; yanlış alarm oranı ölçülür. ✅ Medyan ön uyarı 12-14 dk, saf yanlış alarm %2-5, kaçırma %17-24 (200 seed, ADR-015). Bilinen sınırlama: ani sıçramalar yavaş kestirimle kaçabiliyor (ADR-016).
 
-## Faz 3 — Canlı Veri Akışı ve Dashboard
-- [ ] Veri girişi arayüzü (sentetik üretici + olası MQTT/HTTP/CSV)
+## Faz 3 — Canlı Simülasyon ve Dashboard ✅ TAMAM
+- [-] Veri girişi arayüzü (CSV/HTTP/MQTT): kapsam dışı, proje saf simülasyon (kullanıcı kararı, 2026-12-24, ADR-023)
 - [x] Gerçek zamanlı akış: Streamlit içinde adım adım, `LiveSession` (ADR-017; WebSocket/SSE gerekmedi)
 - [x] Dashboard ilk dilim: hat şeması, istasyon renkleri, kuyruk grafiği, uyarı paneli (`app.py`)
 - [x] Türkçe/İngilizce arayüz ve uyarı metni (`i18n.py`, ADR-018)
@@ -47,16 +47,17 @@ Amaç: "X dk sonra Y istasyonunda yığılma" üretmek.
 - [x] "What-if": detay bölümünde hız artırma kaydırıcısı, tahmin çizgisi ve alarma kalan süre anında yeniden hesaplanır (simülasyona dokunmaz; ADR-021). Operatör ekleme ADR-020 önerilerinde (ek istasyon)
 
 ## Faz 4 — Cilalama ve GitHub Yayını
-- [x] README: problem, ekran görüntüsü, hızlı başlangıç (GIF yok)
+- [x] README: problem, ekran görüntüsü, hızlı başlangıç, demo GIF'i (`docs/demo.gif`)
 - [-] Docker: kapsam dışı bırakıldı (kullanıcı kararı, 2026-11-09)
 - [x] Örnek senaryolar: `scenarios/*.json` + `--scenario` (`presets.py`)
-- [~] CI (`.github/workflows/ci.yml`: ruff + pytest) ve `CONTRIBUTING.md` yazıldı; GitHub'a push edilince ilk çalışması izlenecek
-- [ ] Demo videosu veya canlı demo
+- [x] CI (`.github/workflows/ci.yml`: ruff + pytest; eylemler checkout v6, setup-uv v7) ve `CONTRIBUTING.md`
+- [x] Demo: README'de GIF
+- [x] Yayın öncesi düzeltmeler: ek istasyon hızı, CLI hata mesajları, dashboard testi, `plot` ekstrası (ADR-023)
+- [ ] Depoyu herkese açık yap (kullanıcı)
 
 ## Fikir Havuzu (şimdilik kapsam dışı)
 - Paralel istasyonlar ve dallanan hatlar
 - Makine arızası / bakım modelleme (MTBF/MTTR)
 - Operatör vardiya ve beceri matrisi
 - Makine öğrenmesi ile hız tahmini
-- Gerçek sensör/PLC (OPC UA) entegrasyonu
 - Çok hatlı fabrika görünümü, geçmiş veri analizi

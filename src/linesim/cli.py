@@ -48,7 +48,10 @@ def _parse_slow(raw: list[str] | None) -> tuple[str, float, float] | None:
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    base = load_scenario(args.scenario) if args.scenario else None
+    try:
+        base = load_scenario(args.scenario) if args.scenario else None
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot load scenario: {exc}")
     if base is not None:  # file values fill whatever the flags left out
         args.means = args.means or base.means
         args.arrival = args.arrival if args.arrival is not None else base.arrival
@@ -63,7 +66,17 @@ def main(argv: list[str] | None = None) -> None:
         args.until = 10_000.0
     if len(args.means) > len(string.ascii_uppercase):
         raise SystemExit("at most 26 stations")
-    slow = _parse_slow(args.slow)
+    try:
+        slow = _parse_slow(args.slow)
+    except ValueError:
+        parser.error("--slow needs a station letter and two numbers, e.g. --slow C 500 3")
+    names = string.ascii_uppercase[: len(args.means)]
+    if slow and slow[0] not in tuple(names):
+        parser.error(f"--slow: unknown station {slow[0]!r} (this line has {', '.join(names)})")
+    if slow and (slow[1] < 0 or slow[2] <= 0):
+        parser.error("--slow: AT must be >= 0 and FACTOR must be > 0")
+    if args.slow_for is not None and args.slow_for <= 0:
+        parser.error("--slow-for must be > 0")
 
     if args.alerts or args.backtest:
         config = AlertConfig(

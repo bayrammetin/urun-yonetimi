@@ -25,7 +25,7 @@ def save_chart(stats: list[StationStats], path: str) -> None:
         matplotlib.use("Agg")  # file output only, no window
         import matplotlib.pyplot as plt
     except ImportError as exc:
-        raise SystemExit("Charts need matplotlib: python -m uv sync --group dev") from exc
+        raise SystemExit("Charts need matplotlib: uv sync --extra plot") from exc
 
     names = [s.name for s in stats]
     bottleneck = find_bottleneck(stats).name

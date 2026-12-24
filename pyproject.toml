@@ -9,6 +9,11 @@ dependencies = [
     "streamlit>=1.67.0",
 ]
 
+[project.optional-dependencies]
+plot = [
+    "matplotlib>=3.11.2",
+]
+
 [dependency-groups]
 dev = [
     "matplotlib>=3.11.2",

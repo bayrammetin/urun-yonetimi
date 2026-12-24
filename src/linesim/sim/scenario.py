@@ -20,10 +20,13 @@ def slow_down(
     if target is None:
         raise ValueError(f"unknown station {station!r}")
 
+    # A named factor, not a wrapped `service_time`: an extra station copies `service_time`,
+    # and a new machine must not inherit the slowdown of the one it helps.
+    key = f"slowdown-{at:g}-{factor:g}"
+
     def apply() -> None:
-        original = target.service_time
-        target.service_time = lambda: original() * factor
+        target.factors[key] = factor
         if duration is not None:
-            line.engine.schedule(duration, lambda: setattr(target, "service_time", original))
+            line.engine.schedule(duration, lambda: target.factors.pop(key, None))
 
     line.engine.schedule(at - line.engine.now, apply)

@@ -103,3 +103,13 @@ def test_what_if_speedup_flattens_the_forecast():
     assert faster[-1][1] < base[-1][1]  # doubling mu bends the trend down
     assert live.projection("C", speedup=0.0) == base  # default changes nothing
     assert live.time_to_alarm("C", speedup=1.0) == 0.0  # already past the level, speed-up or not
+
+
+def test_queue_history_window_matches_the_readings() -> None:
+    live = LiveSession(Scenario([4, 5, 4], 6), AlertConfig(), seed=1)
+    assert live.queue_now("B") == 0 and live.queue_history("B") == []
+    live.advance(100)
+    full = [(r.t, r.queue_len) for r in live.readings if r.station == "B"]
+    assert live.queue_history("B") == full
+    assert live.queue_history("B", since=60) == [p for p in full if p[0] >= 60]
+    assert live.queue_now("B") == full[-1][1]

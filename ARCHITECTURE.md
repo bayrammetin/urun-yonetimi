@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Durum: **Faz 1 ve Faz 2 tamam** (Faz 2: ADR-016). Tahmin hattı: Reading → EWMA kestirim → projeksiyon → uyarı/öneri, backtest'le ölçüldü (ADR-012..015). **Faz 3 (dashboard) başlıyor.**
+> Durum: **Faz 1-3 tamam, Faz 4 (yayın) son adımda.** Proje saf simülasyondur, gerçek veri bağlantısı kapsam dışı (ADR-023). Tahmin hattı: Reading → EWMA kestirim → projeksiyon → uyarı/öneri, backtest'le ölçüldü (ADR-012..015, 022).
 
 ## 1. Problem Tanımı
 Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her istasyonun önünde (sonlu veya sonsuz) bir tampon vardır. İstasyon hızları zamanla değişir (operatör yorgunluğu, arıza, ayar değişikliği). Sistem:
@@ -11,22 +11,23 @@ Seri bir hatta istasyonlar `S1 → S2 → ... → Sn` sırasıyla dizilir. Her i
 ## 2. Mantıksal Mimari
 
 ```
- Veri Kaynağı ──► Ingest ──► Durum Deposu ──► Tahmin Motoru ──► Uyarı/Öneri ──► Dashboard
- (sensör/sim)    (doğrula)   (anlık+geçmiş)   (projeksiyon)     (kurallar)       (canlı UI)
-                                   ▲
-                                   └── Simülatör (aynı model: test verisi + what-if)
+ Simülatör ──► Monitor ──► Tahmin Motoru ──► Uyarı/Öneri ──► Dashboard / CLI
+ (olay motoru)  (Reading)   (projeksiyon)     (kurallar)       (LiveSession)
+     ▲                                             │
+     └──────────── Controller (çözümü uygula) ◄────┘
 ```
 
 Bileşenler:
 - **Domain Çekirdeği:** Item, Buffer (+ Faz 2'de Reading). Saf mantık, IO yok.
 - **Simülatör:** Olay motoru + Station + Line. İki rol: (a) sentetik veri üretimi, (b) what-if ve backtest.
-- **Ingest:** Dış kaynaktan ölçüm alır (başta sentetik, sonra CSV/MQTT/HTTP). Faz 2'de simülasyondan `Reading` üreten `Monitor` bu rolün ilk hali.
-- **Durum Deposu:** Anlık durum + kısa geçmiş (kayan pencere). Başta bellek içi.
+- **Monitor:** Simülasyondan periyodik `Reading` üretir; tahmin motorunun tek girdisi.
+- **LiveSession:** Anlık durum + ölçüm geçmişi, bellek içi.
 - **Tahmin Motoru:** λ, μ kestirimi ve ileri projeksiyon (bkz. §3).
 - **Uyarı/Öneri Motoru:** Kural tabanlı; tahmini çıktıyı aksiyona çevirir.
-- **API + Dashboard:** Durum ve uyarıları gösterir (Faz 3).
+- **Controller:** Çözüm önerir, uygular, geri alır; rastgele arıza üretir (ADR-020).
+- **Dashboard:** Durum ve uyarıları gösterir (Streamlit).
 
-Temel ilke: **Tahmin motoru simülatörü tanımaz.** Sadece `Reading` akışı görür; böylece aynı kod gerçek sensör verisiyle de çalışır.
+Temel ilke: **Tahmin motoru simülatörü tanımaz.** Sadece `Reading` akışı görür; böylece gerçek hızlara bakıp kopya çekemez, onları kestirmek zorundadır.
 
 ## 3. Matematiksel / Algoritmik Model
 
@@ -75,7 +76,7 @@ Alert:    station, t_raised, eta, severity, suggestion
 |---|---|---|
 | D1 | Dil/stack | ✅ ADR-001 |
 | D2 | Simülasyon motoru | ✅ ADR-002 |
-| D3 | Veri kaynağı | ✅ ADR-003 (sentetik) |
+| D3 | Veri kaynağı | ✅ ADR-003, ADR-023 (yalnızca simülasyon) |
 | D4 | Arayüz | ✅ ADR-004 (CLI+matplotlib → Streamlit) |
 | D5 | Gerçek zamanlı iletim | ✅ ADR-017 (Streamlit içinde adım adım) |
 | D6 | Kalıcılık | ✅ ADR-005 (bellek içi) |
@@ -127,7 +128,7 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 
 ### Faz 2 uygulama bulguları (2026-11-05)
 
-**ADR-012 — Backtest sonucu: saf akış tahmini gürültüde yanlış alarm üretiyor (ONAY BEKLİYOR).**
+**ADR-012 — Backtest sonucu: saf akış tahmini gürültüde yanlış alarm üretiyor (ADR-014/015 ile çözüldü).**
 - *Uygulanan sapmalar:* (1) ADR-009'daki μ̂, pencere başına `tamamlanan/busy` oranının EWMA'sı olarak yazılmıştı; 1 dk pencerede 0 veya 1 tamamlanma olduğundan oran 0 ile çok büyük değerler arasında zıpladı (sıfıra bölme hatası + %94 yanlış alarm). Şimdi pay ve payda ayrı EWMA'lanıp sonradan bölünüyor. (2) `confirm=5`: koşul üst üste 5 okuma sürmeden alarm yok (debounce). (3) Aynı istasyon için tekrar alarm, 5 sakin okumadan sonra (`rearm`).
 - *Ölçüm* (hat 4 5 4 3 4, varış 6, C istasyonu t=500'de 3× yavaşlıyor, 20 seed, α=0.2, horizon 30, eşik 20 ürün): 27 aşım, ön uyarı 24, **kaçırma %11, medyan ön uyarı 14.5 dk, yanlış alarm %75** (124 alarm). Debounce ve düşük α yanlış alarmı düşürüyor ama kaçırmayı artırıyor (α=0.05, confirm=10: yanlış alarm %58, kaçırma %37). Ödünleşim var, ayar tek başına çözmüyor.
 - *Neden:* λ̂ ve μ̂ yalnızca ~5-10 dakikalık veriden kestiriliyor ve o aralıkta 1-2 olay var. Kestirimler arada absürt değerlere gidiyor (örn. μ̂=0.006) ve öneri yüzdeleri anlamsızlaşıyor. Küçük tamponda (kapasite 5) "dolu" zaten sık, doğal bir olay: aşım sayısı çok yüksek, tahmin anlamsız.
@@ -189,7 +190,7 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 **ADR-018 — Türkçe dil desteği (`i18n.py`); tarayıcıda test edildi (2026-11-06).**
 - *Tasarım:* Uyarı cümlesi saklanmaz, rakamlardan üretilir: `Alert.describe(lang)` → `i18n.suggestion`. Dil değişince eski uyarılar da yeni dilde görünür. `Alert.suggestion` hep İngilizce kalır (CLI ve testler buna bağlı). Arayüz metinleri `i18n.TEXT` içinde, anahtar eşitliği testli. Varsayılan dil Türkçe (`app.DEFAULT_LANG`). Her widget'a sabit `key` verildi, yoksa Streamlit widget'ı etiketiyle tanır ve dil değişince değerler sıfırlanırdı.
 - *Tarayıcı testi (Playwright, headless Chromium, proje dışı geçici venv):* başlat, yavaşlamayı aç/kapat + yeniden başlat, çalıştır: hata kutusu 0 (kullanıcının bildirdiği çökme düzeltmesi doğrulandı). Duraklat/Devam: düğme etiketi tıklamadan önceki duruma göre çiziliyordu, `on_click` callback ile düzeltildi, duraklayınca zaman donuyor.
-- **AÇIK SORUN:** Simülasyon çalışırken kenar çubuğundaki dil açılır listesi açılmıyor (liste öğeleri 0), duraklatılınca açılıyor (2). Şüphe: `st.fragment(run_every=1)` her saniye yenilenirken tarayıcıda açık popover kapanıyor/odak kayıyor. Aynı sorun tüm kenar çubuğu açılır listelerini etkiler. Denenecek: (a) dil seçimini açılır liste yerine `st.radio`/`st.segmented_control` yap, (b) yenileme sıklığını artır/azalt, (c) fragment'i yalnız ana alana sınırla ve kenar çubuğu etkileşiminde otomatik duraklat. Doğrulama: `probe2` mantığı (çalışırken ve duraklıyken `option` sayısı).
+- **Eski sorun (ADR-022 ile çözüldü):** Simülasyon çalışırken kenar çubuğundaki dil açılır listesi açılmıyor (liste öğeleri 0), duraklatılınca açılıyor (2). Şüphe: `st.fragment(run_every=1)` her saniye yenilenirken tarayıcıda açık popover kapanıyor/odak kayıyor. Aynı sorun tüm kenar çubuğu açılır listelerini etkiler. Denenecek: (a) dil seçimini açılır liste yerine `st.radio`/`st.segmented_control` yap, (b) yenileme sıklığını artır/azalt, (c) fragment'i yalnız ana alana sınırla ve kenar çubuğu etkileşiminde otomatik duraklat. Doğrulama: `probe2` mantığı (çalışırken ve duraklıyken `option` sayısı).
 
 **ADR-019 — İstasyon sayısı alanı ve otomatik hat (2026-11-07).**
 - *Karar:* Kenar çubuğunda "İstasyon sayısı" alanı (yavaşlayan istasyon kutusunun altında). Boş bırakılırsa 4-6 istasyon seed'den üretilir. İşlem süresi kutusu varsayılan olarak boş: yazılırsa hattı o belirler, boşsa süreler (3-5 dk) seed'den üretilir. Sayı ile süre sayısı uyuşmazsa hata.
@@ -217,11 +218,22 @@ Kullanıcı üç noktayı onayladı: EWMA α=0.2, uyarı seviyeleri (sınırlı 
 - *Gözlem:* μ̂ kısa pencerede çok oynak (seed 7, C istasyonu: 0.025-0.213 arası), kartlardaki sayılar bu yüzden zıplayabilir. Bilinen EWMA sınırlaması (ADR-015/016).
 - *Test:* 11 yeni test (süreli yavaşlama, `project_queue`, canlı kestirim/projeksiyon/what-if, senaryo dosyaları + CLI). Tarayıcıda (Playwright) detay bölümü, istasyon seçici ve what-if kaydırıcısı doğrulandı.
 
+**ADR-022 — Hızlı ikinci dedektör (kaçırmayı düşürme) ve dil seçicisi (2026-11-11, kullanıcının "ertelenen 2 işi yap" talimatı).**
+- *Kaçırma:* `AlertConfig.fast_alpha=0.2` ikinci bir `Estimator` çalıştırır; yalnızca yavaş dedektör (α=0.05) sessizken devreye girer. Gürültü yüzünden yanlış alarmı geri getirmesin diye kuyruk zaten alarm seviyesinin `fast_queue_fraction=0.7`'sine ulaşmış olmalı, aynı `min_events` kapısı ve `confirm` debounce'u geçerli. Alarm hızlı dedektörden geliyorsa uyarıdaki λ̂/μ̂ da hızlı kestirimdir (metin tutarlı kalır).
+- *Ölçüm* (`examples/fast_detector.py`; hat 4 5 4 3 4, varış 6, C istasyonu t=500'de yavaşlıyor; 100 seed'le ayar seçildi, **seçimde kullanılmayan 200 yeni seed'le** doğrulandı): kaçırma C×2 %26→16, C×3 %14→11, C×5 %17→13, yavaşlamasız %23→15; saf yanlış alarm değişmedi (%1-7); medyan ön uyarı 12-14 → 14-16 dk; alarm sayısı ~%25 arttı (kalan tekrarlar rearm ile sınırlı). Kuyruk eşiği düşük tutulunca (0.3-0.5) saf yanlış alarm %10-24'e fırlıyor: eşik 0.7 ödünleşimin dengesi.
+- *Hâlâ kalan:* Kaçırma sıfır değil (%11-16): kuyruk 0.7×seviyenin altındayken ufka giren ani sıçramalar. Daha fazlası ancak yanlış alarm pahasına.
+- *Dil seçicisi:* Kenar çubuğundaki açılır liste `st.segmented_control` ile değiştirildi. Kök neden fragment değildi (ADR-018 şüphesi yanlış): Başlat'tan sonra ilk tıklamada baseweb listesi 16 ms içinde açılıp kapanıyor (odak taşınınca açılıp tıklama geri kapatıyor); duraklatınca da aynı, ikinci tıklamada açılıyor. Odağı JS ile bırakmak işe yaramadı. İki dil için buton seçici popover içermediği için sorunsuz; iki dilden fazlası gelirse yeniden değerlendirilir. Boş seçim (iki kez tıklama) varsayılan dile döner.
+
+**ADR-023 — Proje saf simülasyon olarak kalır; yayın öncesi düzeltmeler (2026-12-24, kullanıcı kararı).**
+- *Karar:* CSV/HTTP/MQTT/sensör girişi yapılmayacak (ADR-003'teki "sonra CSV replay" iptal). *Gerekçe:* gerçek hat verisi yok ve bulunması beklenmiyor; proje simülasyon olarak bütün. `Reading` arayüzü korunur, çünkü tahminin gerçek hızları görmesini engeller ve testi kolaylaştırır.
+- *Hata düzeltmesi:* `slow_down`, `Station.service_time`'ı sarmalıyordu; ek istasyon (C2) bu sarmalanmış hızı kopyaladığı için yavaşlamayı devralıyordu (4 dk yerine ~12 dk). Artık yavaşlama adlandırılmış bir çarpan (`Station.factors`), C2 normal hızda çalışıyor (ADR-020 varsayım 4). Regresyon testi var. Backtest ek istasyon kullanmadığından ADR-012..022 ölçümleri etkilenmez.
+- *Diğer:* hatalı `--slow`/`--scenario` girdisi anlaşılır mesaj verir; ölçümler istasyon bazında da tutulur, dashboard yenilemesi uzun koşuda yavaşlamaz; `tests/test_app.py` dashboard'u tarayıcısız çalıştırır.
+
 ## 8. Kurulum Notları
 - Makinede Python 3.11.9 var. `uv` pip ile kurulu: komutlar `python -m uv ...`.
 - Proje klasörü başta `Ürün yönetim` idi. `uv`'nin editable `.pth` dosyası UTF-8, Python 3.11 Windows'ta bunu sistem kod sayfasıyla okuyor ve paket import edilemiyordu. Çözüm: ASCII adlı `urun-yonetimi`. **Yola ASCII olmayan karakter koyma.**
 - Çalıştırma: `python -m uv run pytest` · `python -m uv run ruff check .` · `python -m uv run python -m linesim --means 4 5 8 3 4 --arrival 6 --buffer 5 --plot chart.png`
-- Matplotlib şu an yalnızca dev grubunda; README aşamasında isteğe bağlı `plot` ekstrası yapılabilir.
+- Matplotlib isteğe bağlı `plot` ekstrasında (`uv sync --extra plot`); dev grubunda da var.
 
 ## 9. Klasör Yapısı (güncel)
 ```
@@ -237,13 +249,7 @@ src/linesim/
   live.py      # LiveSession: adım adım ilerleyen simülasyon + renk durumu (UI'sız)
   control.py   # Controller: çözüm önerisi/uygulama/geri alma + rastgele arıza (UI'sız)
   app.py       # Streamlit dashboard: python -m uv run streamlit run src/linesim/app.py
-tests/         # test_control, test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
+tests/         # test_app (dashboard), test_control, test_engine, test_station, test_mm1, test_line, test_report, test_monitor, test_forecast, test_montecarlo, test_backtest
 examples/      # demo_single_station.py, demo_line.py, calibration.py, estimator_noise.py, alpha_comparison.py, seed_study.py, fast_detector.py
 scenarios/     # örnek hat konfigürasyonları (Faz 4)
 ```
-
-**ADR-022 — Hızlı ikinci dedektör (kaçırmayı düşürme) ve dil seçicisi (2026-11-11, kullanıcının "ertelenen 2 işi yap" talimatı).**
-- *Kaçırma:* `AlertConfig.fast_alpha=0.2` ikinci bir `Estimator` çalıştırır; yalnızca yavaş dedektör (α=0.05) sessizken devreye girer. Gürültü yüzünden yanlış alarmı geri getirmesin diye kuyruk zaten alarm seviyesinin `fast_queue_fraction=0.7`'sine ulaşmış olmalı, aynı `min_events` kapısı ve `confirm` debounce'u geçerli. Alarm hızlı dedektörden geliyorsa uyarıdaki λ̂/μ̂ da hızlı kestirimdir (metin tutarlı kalır).
-- *Ölçüm* (`examples/fast_detector.py`; hat 4 5 4 3 4, varış 6, C istasyonu t=500'de yavaşlıyor; 100 seed'le ayar seçildi, **seçimde kullanılmayan 200 yeni seed'le** doğrulandı): kaçırma C×2 %26→16, C×3 %14→11, C×5 %17→13, yavaşlamasız %23→15; saf yanlış alarm değişmedi (%1-7); medyan ön uyarı 12-14 → 14-16 dk; alarm sayısı ~%25 arttı (kalan tekrarlar rearm ile sınırlı). Kuyruk eşiği düşük tutulunca (0.3-0.5) saf yanlış alarm %10-24'e fırlıyor: eşik 0.7 ödünleşimin dengesi.
-- *Hâlâ kalan:* Kaçırma sıfır değil (%11-16): kuyruk 0.7×seviyenin altındayken ufka giren ani sıçramalar. Daha fazlası ancak yanlış alarm pahasına.
-- *Dil seçicisi:* Kenar çubuğundaki açılır liste `st.segmented_control` ile değiştirildi. Kök neden fragment değildi (ADR-018 şüphesi yanlış): Başlat'tan sonra ilk tıklamada baseweb listesi 16 ms içinde açılıp kapanıyor (odak taşınınca açılıp tıklama geri kapatıyor); duraklatınca da aynı, ikinci tıklamada açılıyor. Odağı JS ile bırakmak işe yaramadı. İki dil için buton seçici popover içermediği için sorunsuz; iki dilden fazlası gelirse yeniden değerlendirilir. Boş seçim (iki kez tıklama) varsayılan dile döner.
